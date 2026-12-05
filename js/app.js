@@ -2,7 +2,7 @@
 import * as db from './db.js';
 import { toast } from './ui.js';
 
-export const APP_VERSION = '1.0.14';
+export const APP_VERSION = '1.0.15';
 
 const routes = [
   [/^#\/songs$/, () => import('./views/library.js')],

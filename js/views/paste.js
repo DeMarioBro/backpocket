@@ -112,7 +112,7 @@ export async function render(root) {
           ${!r.key ? `<div class="flag"><span class="ic">${icon.warn}</span><div class="grow">The paste doesn’t state a key. ${r.keySuggestions.length ? 'Pick one above' : 'Type it above'} so transposing spells chords correctly.</div></div>` : ''}
         </div>` : ''}
         ${done.length ? `<div class="group-h">Cleaned up automatically</div><div class="group">${done.map(d => `<div class="flag"><span class="ic">${icon.check}</span><div class="grow">${esc(d)}</div></div>`).join('')}</div>` : ''}
-        ${r.shortcut ? `<div class="group-f" style="padding:14px 32px 0">From the Ultimate Guitar shortcut (${esc(r.shortcut.source)}). <button id="layout" style="color:var(--tint);font-size:13px">Copy page layout for Claude</button></div>` : ''}
+        ${r.shortcut ? `<div class="group-f" style="padding:14px 32px 0">From the Ultimate Guitar shortcut (${esc(r.shortcut.source)}).</div>` : ''}
         <div class="group-h">Preview</div>
         <div class="preview songtext" style="--fs:15px">${songHTML(preview, { tappable: false })}</div>
       </div>`;
