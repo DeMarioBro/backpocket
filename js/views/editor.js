@@ -25,7 +25,7 @@ export async function render(root, params) {
   const pushUndo = () => { undo.push(JSON.stringify(draft)); if (undo.length > 100) undo.shift(); };
 
   root.innerHTML = `
-    <div class="view grouped">
+    <div class="view grouped editor">
       <div class="navbar">
         <button class="nb" id="cancel">Cancel</button>
         <div class="title">${isNew ? 'New Song' : esc(original.title || 'Edit')}</div>
@@ -66,7 +66,7 @@ export async function render(root, params) {
         <div class="field"><label for="ke">Key</label><input id="ke" value="${esc(draft.key)}" placeholder="As written, e.g. G" autocomplete="off"></div>
         <div class="field"><span class="k" style="flex:1">Capo</span><b id="capov" style="min-width:44px;text-align:center">${capo || 'None'}</b><span class="stepper"><button data-cap="-1" aria-label="Capo down">−</button><i></i><button data-cap="1" aria-label="Capo up">+</button></span></div>
         <div class="field"><label for="tu">Tuning</label><input id="tu" value="${esc(draft.tuning)}" autocomplete="off"></div>
-        <div class="field" style="flex-wrap:wrap;gap:6px;padding:10px 16px"><span class="k" style="flex-basis:100%;font-size:17px">Tags</span>${TAGS.map(t => `<button class="chip small${draft.tags.includes(t) ? ' on' : ''}" data-tag="${t}">${t}</button>`).join('')}</div>
+        <div class="field" style="flex-wrap:wrap;gap:6px;padding:9px 16px"><span class="k" style="flex-basis:100%;font-size:17px">Tags</span>${TAGS.map(t => `<button class="chip small${draft.tags.includes(t) ? ' on' : ''}" data-tag="${t}">${t}</button>`).join('')}</div>
       </div>`;
   }
   // Version history and delete stay at the very bottom.

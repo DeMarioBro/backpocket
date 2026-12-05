@@ -76,6 +76,7 @@ a { color: inherit; text-decoration: none; }
 .group-f { padding: 8px 32px 0; font-size: 13px; color: var(--secondary); line-height: 1.4; }
 .field { display: flex; align-items: center; gap: 12px; padding: 0 16px; min-height: 46px; border-bottom: 0.5px solid var(--sep); }
 .field:last-child { border-bottom: 0; }
+.view.editor .field { min-height: 41px; } /* editor rows a touch tighter */
 .field label, .field .k { flex: none; font-size: 17px; min-width: 76px; }
 .field input, .field select { flex: 1; min-width: 0; border: 0; background: transparent; outline: none; text-align: right; font-size: 17px; color: var(--secondary); }
 .field input:focus { color: var(--label); }
@@ -100,7 +101,7 @@ a { color: inherit; text-decoration: none; }
 /* Song text */
 .songtext { font-family: var(--mono); font-size: var(--fs, 17px); }
 .sec { margin-bottom: 1.3em; break-inside: avoid; }
-.sec + .sec { margin-top: 3.65em; } /* with the 1.3em below the previous section: ~5em above each heading */
+.sec + .sec { margin-top: 3.15em; } /* with the 1.3em below the previous section: ~4.45em above each heading */
 .sec-name { font-family: var(--sans); font-size: max(13px, 0.82em); font-weight: 700; color: var(--sechead); margin-bottom: 0.55em; letter-spacing: 0.06em; text-transform: uppercase; }
 .ln { display: flex; flex-wrap: wrap; align-items: flex-end; row-gap: 0.35em; padding-left: 1em; margin-bottom: 0.6em; }
 .ln.chords-only { column-gap: 0.55em; }
@@ -110,7 +111,7 @@ a { color: inherit; text-decoration: none; }
 .wd { display: inline-flex; align-items: flex-end; }
 .wd:first-child { margin-left: -1em; }
 .pt { display: inline-flex; flex-direction: column; align-items: flex-start; }
-.slot { height: 1.55em; display: flex; align-items: flex-start; }
+.slot { height: 1.38em; display: flex; align-items: flex-start; }
 .ln.no-chords .slot { display: none; }
 .ch { margin: 0 0.25em 0 -0.18em; padding: 0.05em 0.3em; border-radius: 6px; background: var(--pill); color: var(--chord); font-family: var(--mono); font-weight: 600; font-size: 0.88em; line-height: 1.25; }
 .lyr { white-space: pre; line-height: 1.4; }
@@ -135,7 +136,7 @@ a { color: inherit; text-decoration: none; }
 .songhead .chiprow { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; align-items: center; }
 .songhead .pillinfo { padding: 5px 10px; border-radius: 999px; background: var(--fill); font-size: 13px; font-weight: 500; color: var(--label); }
 .songbody { will-change: transform; }
-.songhead .controls { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; gap: 12px; }
+.songhead .controls { display: flex; align-items: center; justify-content: flex-end; margin-top: 12px; gap: 12px; } /* Transpose label sits right beside its − + buttons */
 .songhead .controls .lbl { font-size: 15px; color: var(--secondary); }
 .songhead .controls .lbl b { color: var(--label); font-weight: 600; }
 .songhead .hr { height: 0.5px; background: var(--sep); }
@@ -222,7 +223,7 @@ a { color: inherit; text-decoration: none; }
 /* Editor */
 .edlines { font-size: var(--fs, 17px); }
 .edlines .eline { margin-bottom: 0.6em; font-family: var(--mono); font-size: 1em; line-height: 1.35; padding-left: 0; }
-.eword { display: inline-block; white-space: nowrap; padding-top: 1.55em; }
+.eword { display: inline-block; white-space: nowrap; padding-top: 1.38em; }
 .ec { position: relative; display: inline-block; white-space: pre; border-radius: 3px; cursor: pointer; }
 .ec.sel { background: rgba(0,98,204,0.12); }
 .ecd { position: absolute; left: -5px; bottom: 100%; font-weight: 600; font-size: 0.88em; padding: 1px 5px; border-radius: 6px; white-space: nowrap; color: var(--chord); background: var(--pill); touch-action: none; user-select: none; -webkit-user-select: none; }
