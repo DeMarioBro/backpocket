@@ -39,7 +39,7 @@ export async function render(root, [id], query) {
       <div class="songview">
         ${withSidebar ? `<aside class="sidebar" id="sidebar"></aside>` : ''}
         <main class="songmain"><div class="slider" id="slider">
-          <div class="songscroll" id="sc"><div id="pad"></div><div class="songbody songtext${landscape && !withSidebar ? ' cols2' : ''}" id="body"></div></div>
+          <div class="songscroll" id="sc"><div id="pad"></div><div class="songbody songtext" id="body"></div></div>
           <header class="songhead" id="head"></header>
           <div class="topstrip"></div>
           <div class="playbar trio" id="bar"></div>
@@ -108,9 +108,9 @@ export async function render(root, [id], query) {
 
     function barHTML(s = song, idx = setIdx, playing = false) {
       return `
-        <button class="spd" data-act="slower" aria-label="Slower">−</button>
+        <button class="spd" data-act="slower" aria-label="Slower"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M4 11h14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button>
         <button class="play" data-act="play" aria-label="${playing ? 'Pause auto-scroll' : 'Start auto-scroll'}, speed ${s.speed || 100}%">${playing ? icon.pause : icon.play}</button>
-        <button class="spd" data-act="faster" aria-label="Faster">+</button>`;
+        <button class="spd" data-act="faster" aria-label="Faster"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M4 11h14M11 4v14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button>`;
     }
     function drawBar() { bar.innerHTML = barHTML(song, setIdx, !!(scroller && scroller.playing)); }
 
@@ -182,7 +182,7 @@ export async function render(root, [id], query) {
         const el = document.createElement('div');
         el.className = 'peek'; el.setAttribute('aria-hidden', 'true');
         el.style.left = (dir * 100) + '%';
-        el.innerHTML = `<div class="songscroll"><div class="pk-pad"></div><div class="songbody songtext${landscape && !withSidebar ? ' cols2' : ''}" style="--fs:${(BASE_PX * (s2.zoom || 1)).toFixed(1)}px">${songHTML(s2)}</div></div>
+        el.innerHTML = `<div class="songscroll"><div class="pk-pad"></div><div class="songbody songtext" style="--fs:${(BASE_PX * (s2.zoom || 1)).toFixed(1)}px">${songHTML(s2)}</div></div>
           <header class="songhead">${headHTML(s2, true, ni)}</header><div class="topstrip"></div><div class="playbar trio">${barHTML(s2, ni)}</div>`;
         slider.append(el);
         requestAnimationFrame(() => { el.querySelector('.pk-pad').style.height = (el.querySelector('.songhead').offsetHeight + 16) + 'px'; });
