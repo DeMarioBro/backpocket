@@ -1,0 +1,138 @@
+// Back Pocket — guitar chord shapes (standard tuning).
+// Frets are listed low E to high E; 'x' = muted, 0 = open.
+
+import { noteIndex, parseChord, noteName } from './theory.js';
+
+// Jeff's own shapes come first, labeled "Your voicing".
+const YOURS = {
+  'Dmaj7': ['x57670'], 'Gmaj7': ['3x4430'], 'Bm(add11)': ['7x0770'], 'Aadd4': ['5x0650'],
+  'G6': ['3x0430'], 'Dmaj9': ['x54650'], 'Dmaj9/F#': ['2x0220'], 'G': ['320033'], 'A': ['x02220'],
+  'Dadd9': ['x57770', ['10', 'x', '0', '11', '10', '0']], 'Em7': ['079780'], 'Em(add9)': ['024000'],
+  'A7sus4': ['554030', 'x07780']
+};
+
+// Common open and first-position shapes.
+const OPEN = {
+  'C': ['x32010', 'x32013'], 'C7': ['x32310'], 'Cmaj7': ['x32000'], 'Cadd9': ['x32033'], 'Csus2': ['x30033'], 'Csus4': ['x33011'], 'C6': ['x32210'],
+  'D': ['xx0232'], 'Dm': ['xx0231'], 'D7': ['xx0212'], 'Dmaj7': ['xx0222'], 'Dm7': ['xx0211'], 'Dsus2': ['xx0230'], 'Dsus4': ['xx0233'], 'D5': ['xx023x'], 'Dadd9': ['xx0230'], 'D6': ['xx0202'],
+  'E': ['022100'], 'Em': ['022000'], 'E7': ['020100'], 'Em7': ['022030', '020000'], 'Emaj7': ['021100'], 'Esus4': ['022200'], 'E5': ['022xxx'], 'Eadd9': ['024100'], 'Em(add9)': ['024000'],
+  'F': ['133211', 'xx3211'], 'Fmaj7': ['xx3210'], 'Fadd9': ['xx3011'],
+  'G': ['320003', '320033'], 'G7': ['320001'], 'Gmaj7': ['320002'], 'G6': ['320000'], 'Gsus4': ['3x0013'], 'Gadd9': ['300003'], 'G5': ['355xxx'],
+  'A': ['x02220'], 'Am': ['x02210'], 'A7': ['x02020'], 'Am7': ['x02010'], 'Amaj7': ['x02120'], 'Asus2': ['x02200'], 'Asus4': ['x02230'], 'A5': ['x022xx'], 'A7sus4': ['x02030'], 'Aadd9': ['x02420'],
+  'B7': ['x21202'], 'Bm': ['x24432'], 'Bm7': ['x20202'],
+  'D/F#': ['200232'], 'C/G': ['332010'], 'G/B': ['x20003'], 'C/E': ['032010'], 'Am/G': ['302210'], 'G/F#': ['200033'], 'D/A': ['x00232'], 'F/C': ['x33211'], 'C/B': ['x22010'], 'A/C#': ['x42220'], 'Em/B': ['x22000'], 'D/C': ['x30232'], 'Fmaj7/C': ['x33210']
+};
+
+// Movable shapes, relative to the root fret on the 6th (E-shape) or 5th (A-shape) string.
+const E_SHAPES = {
+  '': [0, 2, 2, 1, 0, 0], 'm': [0, 2, 2, 0, 0, 0], '7': [0, 2, 0, 1, 0, 0], 'm7': [0, 2, 0, 0, 0, 0],
+  'maj7': [0, 'x', 1, 1, 0, 'x'], 'sus4': [0, 2, 2, 2, 0, 0], '5': [0, 2, 2, 'x', 'x', 'x'], '6': [0, 2, 2, 1, 2, 0],
+  'm6': [0, 2, 2, 0, 2, 0], 'add9': [0, 2, 4, 1, 0, 0], '9': [0, 2, 0, 1, 0, 2], 'aug': [0, 3, 2, 1, 1, 0],
+  '7sus4': [0, 2, 0, 2, 0, 0], 'm7b5': [0, 'x', 0, 0, -1, 'x'], 'dim': [0, 1, 2, 0, 'x', 'x']
+};
+const A_SHAPES = {
+  '': ['x', 0, 2, 2, 2, 0], 'm': ['x', 0, 2, 2, 1, 0], '7': ['x', 0, 2, 0, 2, 0], 'm7': ['x', 0, 2, 0, 1, 0],
+  'maj7': ['x', 0, 2, 1, 2, 0], 'sus2': ['x', 0, 2, 2, 0, 0], 'sus4': ['x', 0, 2, 2, 3, 0], '5': ['x', 0, 2, 2, 'x', 'x'],
+  '6': ['x', 0, 2, 2, 2, 2], 'm6': ['x', 0, 2, 2, 1, 2], 'add9': ['x', 0, 2, 4, 2, 0], '9': ['x', 0, 2, 4, 2, 3],
+  'dim': ['x', 0, 1, 2, 1, 'x'], 'aug': ['x', 0, 3, 2, 2, 1], '7sus4': ['x', 0, 2, 0, 3, 0], 'm7b5': ['x', 0, 1, 0, 1, 'x'],
+  'madd9': ['x', 0, 2, 4, 1, 0]
+};
+
+// Normalise how a chord's quality is written, e.g. "min7" -> "m7", "M7" -> "maj7".
+export function normQuality(q) {
+  let s = q.replace(/\s/g, '');
+  const map = [
+    [/^(min|mi|-)(?=$|\d|add|maj)/, 'm'], [/^(M|Δ|ma)(?=7|9|$)/, 'maj'], [/^maj$/, ''], [/^sus$/, 'sus4'], [/^add2$/, 'add9'],
+    [/^(dim7|°7|o7)$/, 'dim'], [/^(°|o)$/, 'dim'], [/^\+$/, 'aug'], [/^(ø|ø7)$/, 'm7b5'], [/^7sus$/, '7sus4'], [/^madd2$/, 'madd9'], [/^2$/, 'sus2']
+  ];
+  for (const [re, rep] of map) s = s.replace(re, rep);
+  return s;
+}
+
+// Simpler stand-ins when an exact shape isn't known.
+const FALLBACK = {
+  'maj9': 'maj7', 'm9': 'm7', '11': '7', '13': '7', 'm11': 'm7', '7#9': '7', '7b9': '7', 'm(maj7)': 'm', 'mmaj7': 'm',
+  '9sus4': '7sus4', '6/9': '6', '69': '6', 'add11': '', 'add4': 'sus4', 'm(add9)': 'madd9', '(add9)': 'add9', 'sus2sus4': 'sus4'
+};
+
+function toArr(s) { return Array.isArray(s) ? s.map(v => (v === 'x' ? 'x' : Number(v))) : s.split('').map(c => (c === 'x' ? 'x' : Number(c))); }
+const key = f => f.join(',');
+
+function movable(rootIdx, quality) {
+  const out = [];
+  const add = (shape, base) => {
+    if (!shape) return;
+    for (const r of [base, base + 12]) {
+      if (r < 1 || r > 12) continue;
+      const f = shape.map(v => (v === 'x' ? 'x' : v + r));
+      if (f.some(v => v !== 'x' && v < 0)) continue;
+      out.push(f);
+    }
+  };
+  add(E_SHAPES[quality], (rootIdx - 4 + 12) % 12);
+  add(A_SHAPES[quality], (rootIdx - 9 + 12) % 12);
+  return out;
+}
+
+// All shapes for a chord name, best first. Each: {frets:[6], label}
+export function voicingsFor(name) {
+  const c = parseChord(name);
+  if (!c) return [];
+  const rootIdx = noteIndex(c.root);
+  let q = normQuality(c.quality);
+  const results = [], seen = new Set();
+  const push = (frets, label) => { const k = key(frets); if (seen.has(k)) return; seen.add(k); results.push({ frets, label }); };
+  const names = n => {
+    // Look a chord up under both spellings (A# / Bb).
+    const p = parseChord(n); if (!p) return [n];
+    const i = noteIndex(p.root), bi = p.bass ? noteIndex(p.bass) : -1;
+    const alt = [noteName(i, false), noteName(i, true)].map(r => r + p.quality + (p.bass ? '/' + noteName(bi, bi === noteIndex(p.bass) && /b/.test(p.bass)) : ''));
+    const all = new Set([n, ...alt]);
+    if (p.bass) { for (const r of [noteName(i, false), noteName(i, true)]) for (const b of [noteName(bi, false), noteName(bi, true)]) all.add(r + p.quality + '/' + b); }
+    return [...all];
+  };
+  for (const n of names(name)) (YOURS[n] || []).forEach(s => push(toArr(s), 'Your voicing'));
+  const qualities = [c.quality, q];
+  for (const n of names(name)) (OPEN[n] || []).forEach(s => push(toArr(s), ''));
+  if (c.bass) {
+    // Slash chord with no stored shape: show the main chord and say which bass note to add.
+    const baseName = c.root + c.quality;
+    const before = results.length;
+    voicingsFor(baseName).forEach(v => push(v.frets, (v.label ? v.label + ' · ' : '') + 'add ' + c.bass + ' in the bass'));
+    if (results.length === before) return results;
+    return results;
+  }
+  let qq = q;
+  for (let guard = 0; guard < 4 && !E_SHAPES[qq] && !A_SHAPES[qq]; guard++) qq = FALLBACK[qq] ?? qq.replace(/\d+$/, '');
+  for (const n of names(c.root + qq)) (OPEN[n] || []).forEach(s => push(toArr(s), qq !== q ? 'Simplified: ' + c.root + qq : ''));
+  movable(rootIdx, qq).sort((a, b) => baseFret(a) - baseFret(b)).forEach(f => push(f, qq !== q ? 'Simplified: ' + c.root + qq : ''));
+  void qualities;
+  return results;
+}
+
+export function baseFret(frets) {
+  const played = frets.filter(v => v !== 'x' && v > 0);
+  if (!played.length) return 1;
+  const max = Math.max(...played), min = Math.min(...played);
+  return max > 4 ? min : 1;
+}
+
+// SVG chord diagram. colors: {ink, grid, dot, muted}
+export function diagramSVG(frets, colors) {
+  const base = baseFret(frets);
+  const W = 132, H = 170, x0 = 16, y0 = 26, sx = 20, sy = 26, rows = 5;
+  const parts = [];
+  parts.push(`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Chord diagram">`);
+  for (let s = 0; s < 6; s++) parts.push(`<line x1="${x0 + s * sx}" y1="${y0}" x2="${x0 + s * sx}" y2="${y0 + rows * sy}" stroke="${colors.grid}" stroke-width="1.2"/>`);
+  for (let r = 0; r <= rows; r++) parts.push(`<line x1="${x0}" y1="${y0 + r * sy}" x2="${x0 + 5 * sx}" y2="${y0 + r * sy}" stroke="${colors.grid}" stroke-width="1.2"/>`);
+  if (base === 1) parts.push(`<rect x="${x0 - 1}" y="${y0 - 4}" width="${5 * sx + 2}" height="5" rx="1" fill="${colors.ink}"/>`);
+  else parts.push(`<text x="${x0 + 5 * sx + 6}" y="${y0 + sy / 2 + 4}" font-size="12" fill="${colors.muted}" font-family="-apple-system,system-ui,sans-serif">${base}fr</text>`);
+  frets.forEach((v, s) => {
+    const x = x0 + s * sx;
+    if (v === 'x') parts.push(`<text x="${x}" y="${y0 - 9}" font-size="12" text-anchor="middle" fill="${colors.muted}" font-family="-apple-system,system-ui,sans-serif">×</text>`);
+    else if (v === 0) parts.push(`<circle cx="${x}" cy="${y0 - 13}" r="4.5" fill="none" stroke="${colors.muted}" stroke-width="1.4"/>`);
+    else parts.push(`<circle cx="${x}" cy="${y0 + (v - base + 0.5) * sy}" r="8" fill="${colors.dot}"/>`);
+  });
+  parts.push('</svg>');
+  return parts.join('');
+}

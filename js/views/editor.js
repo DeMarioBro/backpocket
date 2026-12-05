@@ -1,0 +1,301 @@
+// Editor: tap a letter to add a chord, tap a chord to select it, drag or nudge it,
+// change it from the palette; raw text mode; undo; version history.
+import * as db from '../db.js';
+import { go } from '../app.js';
+import { esc, icon, sheet, dialog, confirmDanger, toast, fmtDate } from '../ui.js';
+import { parseBody, serializeBody, splitLine, joinLine } from '../chordpro.js';
+import { chordsIn, parseKey, keyName, parseChord } from '../theory.js';
+import { importText } from '../importer.js';
+import { TAGS } from './common.js';
+
+const COMMON = ['G', 'C', 'D', 'Em', 'Am', 'A', 'E', 'F', 'Bm', 'D/F#', 'Cadd9', 'Dsus2', 'Dsus4', 'Asus2', 'Asus4', 'G/B', 'C/G', 'E7', 'A7', 'B7', 'F#m', 'Dm', 'Bb'];
+
+export async function render(root, params) {
+  const isNew = !params.length || !params[0];
+  const original = isNew ? db.newSong() : await db.get('songs', params[0]);
+  if (!original) { go('#/songs', { replace: true }); return; }
+  const draft = { title: original.title, artist: original.artist, key: original.key, tuning: original.tuning || 'Standard', tags: [...(original.tags || [])], body: original.body || '' };
+  const startJSON = JSON.stringify(draft);
+  let mode = isNew || !draft.body.trim() ? 'text' : 'chords';
+  let sel = null; // {li, ci}
+  let lastChord = chordsIn(draft.body)[0] || 'G';
+  const undo = [];
+  const dirty = () => JSON.stringify(draft) !== startJSON;
+  const pushUndo = () => { undo.push(JSON.stringify(draft)); if (undo.length > 100) undo.shift(); };
+
+  root.innerHTML = `
+    <div class="view grouped">
+      <div class="navbar">
+        <button class="nb" id="cancel">Cancel</button>
+        <div class="title">${isNew ? 'New Song' : esc(original.title || 'Edit')}</div>
+        <button class="nb strong" id="done">Done</button>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;padding:4px 16px 10px">
+        <div class="seg" role="group" aria-label="Editing mode" style="flex:1"><button data-mode="chords">Chords</button><button data-mode="text">Text</button></div>
+        <button class="nb" id="undo" aria-label="Undo">${icon.undo}</button>
+      </div>
+      <div class="scroll" id="sc"></div>
+      <div id="bar"></div>
+    </div>`;
+  const sc = root.querySelector('#sc'), bar = root.querySelector('#bar');
+  const offs = [];
+  const on = (type, fn) => { root.addEventListener(type, fn); offs.push(() => root.removeEventListener(type, fn)); };
+
+  // Flat list of editable lines across sections.
+  let sections = [], lines = [];
+  const reparse = () => {
+    sections = parseBody(draft.body);
+    lines = [];
+    sections.forEach((s, si) => s.items.forEach((it, ii) => { if (it.type === 'line') lines.push({ si, ii, ...splitLine(it.text) }); }));
+  };
+  const commitLine = li => {
+    const L = lines[li];
+    sections[L.si].items[L.ii].text = joinLine(L.lyric, L.chords);
+    draft.body = serializeBody(sections);
+  };
+
+  function metaHTML() {
+    return `<div class="group" style="margin-top:4px">
+        <div class="field"><label for="ti">Title</label><input id="ti" value="${esc(draft.title)}" placeholder="Song title" autocomplete="off"></div>
+        <div class="field"><label for="ar">Artist</label><input id="ar" value="${esc(draft.artist)}" placeholder="Artist or leave blank" autocomplete="off"></div>
+      </div>`;
+  }
+  function detailsHTML() {
+    return `<div class="group-h">Details</div><div class="group">
+        <div class="field"><label for="ke">Key</label><input id="ke" value="${esc(draft.key)}" placeholder="As written, e.g. G" autocomplete="off"></div>
+        <div class="field"><label for="tu">Tuning</label><input id="tu" value="${esc(draft.tuning)}" autocomplete="off"></div>
+        <div class="field" style="flex-wrap:wrap;gap:6px;padding:10px 16px"><span class="k" style="flex-basis:100%;font-size:17px">Tags</span>${TAGS.map(t => `<button class="chip small${draft.tags.includes(t) ? ' on' : ''}" data-tag="${t}">${t}</button>`).join('')}</div>
+      </div>
+      ${isNew ? '' : `<div class="group" style="margin-top:22px"><button class="row" id="hist"><span class="body"><span class="grow t">Version History</span>${icon.chev}</span></button></div>
+      <div class="group" style="margin-top:22px;margin-bottom:30px"><button class="row" id="delsong"><span class="body"><span class="grow t" style="color:var(--danger)">Delete Song</span></span></button></div>`}`;
+  }
+
+  function linesHTML() {
+    reparse();
+    if (!lines.length && !sections.some(s => s.items.length)) return `<div class="empty" style="padding:30px 16px">No words yet. Switch to <b>Text</b> to type or paste your lyrics, then come back here to add chords.</div>`;
+    let li = 0;
+    const out = [];
+    sections.forEach(s => {
+      if (s.name) out.push(`<div class="ed-sec">${esc(s.name)}</div>`);
+      s.items.forEach(it => {
+        if (it.type === 'tab') { out.push(`<div class="ed-other">${esc(it.lines.join('\n'))}</div>`); return; }
+        if (it.type === 'note') { out.push(`<div class="note">${esc(it.text)}</div>`); return; }
+        out.push(`<div class="eline" data-li="${li}">${lineInner(li)}</div>`);
+        li++;
+      });
+    });
+    return out.join('');
+  }
+  function lineInner(li) {
+    const L = lines[li];
+    const maxPos = L.chords.reduce((m, c) => Math.max(m, c.pos), -1);
+    const text = L.lyric.length > maxPos ? L.lyric : L.lyric + ' '.repeat(maxPos + 1 - L.lyric.length);
+    const display = text.length ? text : ' ';
+    const words = []; let cur = '';
+    let wordStart = 0; const spans = [];
+    for (let i = 0; i < display.length; i++) {
+      const ci = L.chords.findIndex(c => c.pos === i);
+      const isSel = sel && sel.li === li && sel.ci === ci && ci >= 0;
+      cur += `<span class="ec${isSel ? ' sel' : ''}" data-li="${li}" data-pos="${i}">${esc(display[i])}${ci >= 0 ? `<span class="ecd${isSel ? ' sel' : ''}" data-li="${li}" data-ci="${ci}">${esc(L.chords[ci].name)}</span>` : ''}</span>`;
+      if (display[i] === ' ' && display[i + 1] !== ' ') { words.push(cur); cur = ''; }
+    }
+    if (cur) words.push(cur);
+    void wordStart; void spans;
+    return words.map(w => `<span class="eword">${w}</span>`).join('');
+  }
+
+  function draw() {
+    root.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
+    root.querySelector('#undo').disabled = !undo.length;
+    if (mode === 'text') {
+      sc.innerHTML = `${metaHTML()}<div style="padding:16px 16px 8px;font-size:13px;color:var(--secondary);line-height:1.4">Type or paste lyrics. Chords above the lyrics are converted automatically when you switch to <b>Chords</b>. Put chords in brackets like [G] to place them inline.</div>
+        <div style="padding:0 16px"><textarea class="raw" id="raw" spellcheck="false" autocapitalize="sentences" placeholder="{comment: Verse 1}&#10;[G]First line of the [D]song">${esc(draft.body)}</textarea></div>${detailsHTML()}`;
+      bar.innerHTML = '';
+    } else {
+      sc.innerHTML = `${metaHTML()}<div class="edlines" style="padding:8px 20px 20px">${linesHTML()}</div>
+        <div style="padding:0 20px 6px;font-size:13px;color:var(--secondary);line-height:1.4">Tap a letter to add a chord. Tap a chord to select it, then drag it, nudge it, or pick a new one below.</div>${detailsHTML()}`;
+      drawBar();
+    }
+  }
+  function drawBar() {
+    if (mode !== 'chords' || !sel || !lines[sel.li] || !lines[sel.li].chords[sel.ci]) { bar.innerHTML = ''; return; }
+    const name = lines[sel.li].chords[sel.ci].name;
+    const used = [...new Set(chordsIn(draft.body))];
+    const pal = [...used, ...COMMON.filter(c => !used.includes(c))];
+    bar.innerHTML = `<div class="edbar">
+      <div style="display:flex;align-items:center;gap:8px">
+        <span class="stepper" style="height:38px"><button data-nudge="-1" aria-label="Nudge chord left" style="height:38px;color:var(--tint)">${icon.left}</button><i></i><button data-nudge="1" aria-label="Nudge chord right" style="height:38px;color:var(--tint)">${icon.right}</button></span>
+        <div style="flex:1;text-align:center;font-size:20px;font-weight:600;font-family:var(--mono)">${esc(name)}</div>
+        <button class="nb" data-delchord aria-label="Delete chord" style="color:var(--danger)">${icon.trash}</button>
+      </div>
+      <div class="palette">${pal.map(c => `<button class="chip small${c === name ? ' on' : ''}" data-pal="${esc(c)}">${esc(c)}</button>`).join('')}<button class="chip small" data-other>Other…</button></div>
+    </div>`;
+  }
+  function redrawLine(li) {
+    const el = sc.querySelector(`.eline[data-li="${li}"]`);
+    if (el) el.innerHTML = lineInner(li);
+  }
+  function select(li, ci) {
+    const prev = sel; sel = ci === null ? null : { li, ci };
+    if (prev && prev.li !== li) redrawLine(prev.li);
+    redrawLine(li); drawBar();
+  }
+
+  // Leaving text mode: convert chords-over-lyrics if there are no inline chords.
+  function fromText() {
+    const raw = draft.body;
+    if (raw.trim() && !/\[[^\]]+\]/.test(raw)) {
+      const r = importText(raw);
+      if (chordsIn(r.body).length) {
+        draft.body = r.body;
+        if (!draft.title && r.title) draft.title = r.title;
+        if (!draft.artist && r.artist) draft.artist = r.artist;
+        toast('Chords placed over the lyrics');
+      }
+    }
+  }
+
+  draw();
+
+  on('input', onInput);
+  function onInput(e) {
+    if (e.target.id === 'raw') { if (!onInput.pushed) { pushUndo(); onInput.pushed = true; } draft.body = e.target.value; root.querySelector('#undo').disabled = !undo.length; }
+    if (e.target.id === 'ti') draft.title = e.target.value;
+    if (e.target.id === 'ar') draft.artist = e.target.value;
+    if (e.target.id === 'tu') draft.tuning = e.target.value;
+  }
+  on('change', e => {
+    if (e.target.id === 'raw') onInput.pushed = false;
+    if (e.target.id === 'ke') {
+      const v = e.target.value.trim(), k = parseKey(v);
+      if (v && !k) { toast('Use a key like G, Em or Bb'); e.target.value = draft.key; return; }
+      draft.key = k ? keyName(k) : ''; e.target.value = draft.key;
+    }
+  });
+
+  on('click', async e => {
+    const m = e.target.closest('[data-mode]');
+    if (m && m.dataset.mode !== mode) { if (mode === 'text') fromText(); mode = m.dataset.mode; sel = null; draw(); return; }
+    const tg = e.target.closest('[data-tag]');
+    if (tg) { const t = tg.dataset.tag; draft.tags = draft.tags.includes(t) ? draft.tags.filter(x => x !== t) : TAGS.filter(x => x === t || draft.tags.includes(x)); tg.classList.toggle('on'); return; }
+    if (e.target.closest('#undo')) {
+      if (!undo.length) return;
+      Object.assign(draft, JSON.parse(undo.pop())); sel = null; draw(); return;
+    }
+    const nd = e.target.closest('[data-nudge]');
+    if (nd && sel) { nudge(Number(nd.dataset.nudge)); return; }
+    if (e.target.closest('[data-delchord]') && sel) {
+      pushUndo(); lines[sel.li].chords.splice(sel.ci, 1); commitLine(sel.li); const li = sel.li; sel = null; redrawLine(li); drawBar(); root.querySelector('#undo').disabled = false; return;
+    }
+    const pl = e.target.closest('[data-pal]');
+    if (pl && sel) { setName(pl.dataset.pal); return; }
+    if (e.target.closest('[data-other]') && sel) { askChord(); return; }
+    if (e.target.closest('#cancel')) {
+      if (dirty() && !(await confirmDanger('Discard changes?', 'Your edits to this song will be lost.', 'Discard'))) return;
+      go(isNew ? '#/songs' : `#/song/${original.id}`); return;
+    }
+    if (e.target.closest('#done')) { await finish(); return; }
+    if (e.target.closest('#hist')) { showHistory(); return; }
+    if (e.target.closest('#delsong')) {
+      if (await confirmDanger('Delete this song?', 'It will be removed from this device and from any set lists. This can’t be undone.', 'Delete')) {
+        await db.deleteSong(original.id);
+        for (const s of await db.getAll('setlists')) if ((s.songIds || []).includes(original.id)) await db.put('setlists', { ...s, songIds: s.songIds.filter(x => x !== original.id), updatedAt: db.now() });
+        toast('Song deleted'); go('#/songs');
+      }
+      return;
+    }
+    if (mode !== 'chords' || dragging) return;
+    const cd = e.target.closest('.ecd');
+    if (cd) { select(Number(cd.dataset.li), Number(cd.dataset.ci)); return; }
+    const ch = e.target.closest('.ec');
+    if (ch) {
+      const li = Number(ch.dataset.li), pos = Number(ch.dataset.pos);
+      const L = lines[li];
+      pushUndo();
+      if (pos >= L.lyric.length && L.lyric.trim()) L.lyric = L.lyric + ' '.repeat(pos - L.lyric.length + 1);
+      L.chords.push({ pos, name: lastChord }); L.chords.sort((a, b) => a.pos - b.pos);
+      commitLine(li);
+      select(li, L.chords.findIndex(c => c.pos === pos));
+      root.querySelector('#undo').disabled = false;
+    }
+  });
+
+  function nudge(d) {
+    const L = lines[sel.li], c = L.chords[sel.ci];
+    const maxPos = Math.max(L.lyric.length - 1 + 8, c.pos + 1);
+    const np = Math.max(0, Math.min(maxPos, c.pos + d));
+    if (np === c.pos || L.chords.some((o, k) => k !== sel.ci && o.pos === np)) return;
+    pushUndo(); c.pos = np; L.chords.sort((a, b) => a.pos - b.pos); sel.ci = L.chords.indexOf(c);
+    commitLine(sel.li); redrawLine(sel.li); root.querySelector('#undo').disabled = false;
+  }
+  function setName(n) {
+    pushUndo(); lines[sel.li].chords[sel.ci].name = n; lastChord = n; commitLine(sel.li); redrawLine(sel.li); drawBar(); root.querySelector('#undo').disabled = false;
+  }
+  function askChord() {
+    const s = sheet(`<div class="grabber"></div><div class="sheet-h"><h3>Chord</h3><button class="xbtn" data-close aria-label="Close">${icon.x}</button></div>
+      <div class="sheet-b"><div class="group" style="margin:0"><div class="field"><label for="oc">Name</label><input id="oc" placeholder="e.g. F#m7 or C/G" autocapitalize="characters" autocomplete="off"></div></div>
+      <button class="btn block" id="ocok" style="margin-top:14px">Use Chord</button></div>`);
+    const inp = s.el.querySelector('#oc'); setTimeout(() => inp.focus(), 300);
+    const ok = () => {
+      let v = inp.value.trim(); if (!v) return;
+      v = v[0].toUpperCase() + v.slice(1);
+      if (!parseChord(v)) { toast('That doesn’t look like a chord name'); return; }
+      s.close(); setName(v);
+    };
+    s.el.querySelector('#ocok').addEventListener('click', ok);
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') ok(); });
+  }
+
+  // Dragging a chord along its line.
+  let dragging = false;
+  on('pointerdown', e => {
+    const cd = e.target.closest('.ecd'); if (!cd || mode !== 'chords') return;
+    const li = Number(cd.dataset.li), ci = Number(cd.dataset.ci);
+    const L = lines[li], chord = L.chords[ci];
+    const startX = e.clientX; let moved = false, pushed = false;
+    if (!sel || sel.li !== li || sel.ci !== ci) select(li, ci);
+    const move = ev => {
+      if (!moved && Math.abs(ev.clientX - startX) < 6) return;
+      moved = true; dragging = true;
+      const el = document.elementFromPoint(ev.clientX, ev.clientY + 30);
+      const ch = el && el.closest && el.closest('.ec');
+      if (!ch || Number(ch.dataset.li) !== li) return;
+      const pos = Number(ch.dataset.pos);
+      if (pos === chord.pos || L.chords.some(o => o !== chord && o.pos === pos)) return;
+      if (!pushed) { pushUndo(); pushed = true; }
+      if (pos >= L.lyric.length && L.lyric.trim()) L.lyric = L.lyric + ' '.repeat(pos - L.lyric.length + 1);
+      chord.pos = pos; L.chords.sort((a, b) => a.pos - b.pos); sel = { li, ci: L.chords.indexOf(chord) };
+      commitLine(li); redrawLine(li);
+    };
+    const up = () => {
+      window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
+      if (moved) { drawBar(); root.querySelector('#undo').disabled = !undo.length; }
+      setTimeout(() => { dragging = false; }, 50);
+    };
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+  });
+
+  async function finish() {
+    if (mode === 'text') fromText();
+    const song = { ...original, ...draft, title: draft.title.trim() || 'Untitled', artist: draft.artist.trim() };
+    const saved = await db.saveSong(song);
+    go(`#/song/${saved.id}`, { replace: true });
+  }
+
+  async function showHistory() {
+    const hist = await db.historyFor(original.id);
+    const s = sheet(`<div class="grabber"></div><div class="sheet-h"><h3>Version History</h3><button class="xbtn" data-close aria-label="Close">${icon.x}</button></div>
+      <div class="sheet-b">${hist.length ? `<div class="group" style="margin:0">${hist.map((h, i) => `<button class="row" data-h="${i}"><span class="body"><span class="grow"><span class="t" style="display:block">${esc(fmtDate(h.savedAt, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }))}</span><span class="s" style="display:block">${esc(h.note || (h.version.title || '') + ' · ' + chordsIn(h.version.body).length + ' chords')}</span></span><span style="color:var(--tint);font-size:15px">Restore</span></span></button>`).join('')}</div>
+      <div class="group-f" style="padding-left:16px">Restoring loads that version here. Tap Done to keep it; your current version is saved to history too.</div>` : '<div class="empty" style="padding:24px">No earlier versions yet. Each time you save changes, the previous version is kept here.</div>'}</div>`);
+    s.el.addEventListener('click', e => {
+      const b = e.target.closest('[data-h]'); if (!b) return;
+      const v = hist[Number(b.dataset.h)].version;
+      pushUndo();
+      Object.assign(draft, { title: v.title ?? draft.title, artist: v.artist ?? draft.artist, key: v.key ?? draft.key, tuning: v.tuning ?? draft.tuning, tags: v.tags ?? draft.tags, body: v.body ?? draft.body });
+      s.close(); sel = null; draw(); toast('Earlier version loaded. Tap Done to keep it.');
+    });
+  }
+
+  void dialog;
+  return () => offs.forEach(f => f());
+}

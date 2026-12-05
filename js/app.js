@@ -1,0 +1,110 @@
+// Back Pocket — app start-up and screen routing.
+import * as db from './db.js';
+import { toast } from './ui.js';
+
+export const APP_VERSION = '1.0.0';
+
+const routes = [
+  [/^#\/songs$/, () => import('./views/library.js')],
+  [/^#\/song\/([^/?]+)$/, () => import('./views/song.js')],
+  [/^#\/stage\/([^/?]+)$/, () => import('./views/stage.js')],
+  [/^#\/edit\/([^/?]+)$/, () => import('./views/editor.js')],
+  [/^#\/new$/, () => import('./views/editor.js')],
+  [/^#\/paste$/, () => import('./views/paste.js')],
+  [/^#\/sets$/, () => import('./views/sets.js')],
+  [/^#\/set\/([^/?]+)$/, () => import('./views/setdetail.js')],
+  [/^#\/backup$/, () => import('./views/backup.js')],
+  [/^#\/import$/, () => import('./views/importfile.js')]
+];
+const TABS = { songs: /^#\/songs/, sets: /^#\/sets?(\/|$)/, paste: /^#\/paste/ };
+const SHOW_TABS = [/^#\/songs$/, /^#\/sets$/, /^#\/paste$/];
+
+let cleanup = null;
+let navToken = 0;
+export const state = { playing: false, pendingImport: null };
+
+export function go(hash, { replace = false } = {}) {
+  if (replace) { history.replaceState(null, '', hash); route(); }
+  else location.hash = hash;
+}
+
+function parseHash() {
+  const h = location.hash || '#/songs';
+  const [path, qs] = h.split('?');
+  const query = Object.fromEntries(new URLSearchParams(qs || ''));
+  return { path, query };
+}
+
+async function route() {
+  const token = ++navToken;
+  const { path, query } = parseHash();
+  let match = null, loader = null;
+  for (const [re, l] of routes) { const m = path.match(re); if (m) { match = m; loader = l; break; } }
+  if (!loader) { go('#/songs', { replace: true }); return; }
+  const mod = await loader();
+  if (token !== navToken) return;
+  if (cleanup) { try { cleanup(); } catch (e) { console.error(e); } cleanup = null; }
+  document.getElementById('overlay').innerHTML = '';
+  const app = document.getElementById('app');
+  app.innerHTML = '';
+  const tabbar = document.getElementById('tabbar');
+  const showTabs = SHOW_TABS.some(re => re.test(path));
+  tabbar.hidden = !showTabs;
+  document.body.classList.toggle('has-tabs', showTabs);
+  for (const a of tabbar.querySelectorAll('a')) a.classList.toggle('on', TABS[a.dataset.tab].test(path));
+  try {
+    cleanup = (await mod.render(app, match.slice(1), query)) || null;
+  } catch (e) {
+    console.error(e);
+    app.innerHTML = `<div class="view"><div class="empty"><h2>Something went wrong</h2>${String(e.message || e)}<br><br><a class="btn" href="#/songs">Back to Songs</a></div></div>`;
+  }
+}
+
+// Light / dark / follow the phone's setting.
+let themePref = 'auto';
+const mq = window.matchMedia('(prefers-color-scheme: dark)');
+export function applyTheme(pref) {
+  if (pref) themePref = pref;
+  const dark = themePref === 'dark' || (themePref === 'auto' && mq.matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.setAttribute('content', dark ? '#000000' : '#FEFDFB'));
+}
+mq.addEventListener ? mq.addEventListener('change', () => applyTheme()) : mq.addListener(() => applyTheme());
+
+// Stop iOS from zooming the whole page on pinch; the song view handles pinch itself.
+document.addEventListener('gesturestart', e => e.preventDefault());
+document.addEventListener('dblclick', e => e.preventDefault(), { passive: false });
+
+async function start() {
+  applyTheme(await db.getSetting('theme', 'auto'));
+  db.requestPersistence();
+  window.addEventListener('hashchange', route);
+  if (!location.hash) history.replaceState(null, '', '#/songs');
+  route();
+  registerSW();
+}
+
+function registerSW() {
+  if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
+  // Only an update should reload the page, not the very first install.
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js').then(reg => {
+    reg.addEventListener('updatefound', () => {
+      const w = reg.installing;
+      w && w.addEventListener('statechange', () => {
+        if (w.state === 'installed' && navigator.serviceWorker.controller) w.postMessage('skipWaiting');
+      });
+    });
+  }).catch(() => { /* offline or unsupported */ });
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (reloaded || !hadController) return;
+    const reload = () => { if (reloaded) return; reloaded = true; sessionStorage.setItem('bp-updated', '1'); location.reload(); };
+    // Never reload in the middle of a song that's scrolling.
+    if (!state.playing) reload();
+    else { const t = setInterval(() => { if (!state.playing) { clearInterval(t); reload(); } }, 2000); }
+  });
+  if (sessionStorage.getItem('bp-updated')) { sessionStorage.removeItem('bp-updated'); setTimeout(() => toast('Back Pocket was updated'), 600); }
+}
+
+start();

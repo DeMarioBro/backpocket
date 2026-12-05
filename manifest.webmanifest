@@ -1,0 +1,16 @@
+{
+  "name": "Back Pocket",
+  "short_name": "Back Pocket",
+  "description": "Your songbook: chords, lyrics, set lists.",
+  "start_url": "./index.html#/songs",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#FEFDFB",
+  "theme_color": "#FEFDFB",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

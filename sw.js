@@ -1,0 +1,51 @@
+// Back Pocket service worker: keeps the app working offline and updates it
+// the next time it's opened with an internet connection.
+const VERSION = 'bp-eb8255bdc3';
+const FILES = [
+  './',
+  'css/app.css',
+  'icons/apple-touch-icon.png',
+  'icons/icon-192.png',
+  'icons/icon-512.png',
+  'index.html',
+  'js/app.js',
+  'js/backup.js',
+  'js/chordpro.js',
+  'js/db.js',
+  'js/importer.js',
+  'js/theory.js',
+  'js/ui.js',
+  'js/views/backup.js',
+  'js/views/common.js',
+  'js/views/editor.js',
+  'js/views/importfile.js',
+  'js/views/library.js',
+  'js/views/paste.js',
+  'js/views/playback.js',
+  'js/views/setdetail.js',
+  'js/views/sets.js',
+  'js/views/song.js',
+  'js/views/stage.js',
+  'js/voicings.js',
+  'manifest.webmanifest',
+];
+
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)));
+});
+
+self.addEventListener('activate', e => {
+  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+});
+
+self.addEventListener('message', e => { if (e.data === 'skipWaiting') self.skipWaiting(); });
+
+// App files come from the cache first (instant, works offline).
+self.addEventListener('fetch', e => {
+  const req = e.request;
+  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  e.respondWith(caches.match(req, { ignoreSearch: true }).then(hit => hit || fetch(req).then(res => {
+    if (res.ok && res.type === 'basic') { const copy = res.clone(); caches.open(VERSION).then(c => c.put(req, copy)); }
+    return res;
+  }).catch(() => (req.mode === 'navigate' ? caches.match('./index.html') : Response.error()))));
+});
