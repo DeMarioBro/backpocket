@@ -2,7 +2,7 @@
 import * as db from '../db.js';
 import { go, state } from '../app.js';
 import { esc, icon, toast, fmtDate, confirmDanger } from '../ui.js';
-import { planMerge, applyMerge, applyReplace } from '../backup.js';
+import { planMerge, applyMerge, applyReplace, deviceName } from '../backup.js';
 
 export async function render(root) {
   const pend = state.pendingImport;
@@ -33,8 +33,9 @@ export async function render(root) {
         <div class="group-h">How to import</div>
         <div class="group">
           <button class="radio${mode === 'merge' ? ' on' : ''}" data-mode="merge"><span class="dot">${mode === 'merge' ? icon.tick : ''}</span><span><b>Merge (recommended)</b><small>Adds new songs and set lists. Where a song is on both devices, keeps the newer edit and saves the older one in its version history.</small></span></button>
-          <button class="radio dangerous${mode === 'replace' ? ' on' : ''}" data-mode="replace"><span class="dot">${mode === 'replace' ? icon.tick : ''}</span><span><b>Replace Everything</b><small style="${mode === 'replace' ? 'color:var(--danger)' : ''}">Deletes this device’s library and loads the file exactly as it is.</small></span></button>
+          <button class="radio dangerous${mode === 'replace' ? ' on' : ''}" data-mode="replace"><span class="dot">${mode === 'replace' ? icon.tick : ''}</span><span><b>Replace Everything</b><small style="${mode === 'replace' ? 'color:var(--danger)' : ''}">Deletes this device’s library and loads the file instead.</small></span></button>
         </div>
+        <div class="group-f" style="padding:8px 32px 0">${data.from && data.from === deviceName() ? `This file came from an ${esc(data.from)}, so each song's zoom and scroll speed come with it.` : `Zoom and scroll speed stay as they are on this ${esc(deviceName())}. New songs start at normal size and speed.`}</div>
       </div>
       <div style="position:absolute;left:0;right:0;bottom:0;padding:12px 16px calc(12px + var(--safe-bottom));background:var(--material);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)">
         <button class="btn block${mode === 'replace' ? ' danger' : ''}" id="go">${mode === 'merge' ? 'Merge Into Library' : 'Replace Library'}</button>

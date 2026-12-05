@@ -36,7 +36,18 @@ export function parseFile(text) {
 
 const t = s => (s ? Date.parse(s) || 0 : 0);
 const settingsTime = s => Math.max(t(s.settingsAt), t(s.updatedAt));
-const SETTINGS = ['transpose', 'capo', 'zoom', 'speed', 'voicings', 'voicingAt', 'favorite'];
+const SETTINGS = ['transpose', 'capo', 'voicings', 'voicingAt', 'favorite'];
+// Zoom and scroll speed belong to each device (bigger text on the iPad, say). A backup or merge
+// never moves them from one device to another. They are still in the file, so restoring a
+// backup on the same kind of device (iPhone to iPhone, iPad to iPad) brings them back.
+export const DEVICE_LOCAL = ['zoom', 'speed'];
+const DEFAULTS = { zoom: 1, speed: 100 };
+const fromThisDevice = incoming => !!incoming.from && incoming.from === deviceName();
+function keepLocal(song, local) {
+  const out = { ...song };
+  for (const k of DEVICE_LOCAL) out[k] = local ? (local[k] ?? DEFAULTS[k]) : DEFAULTS[k];
+  return out;
+}
 
 // Work out what a merge would do, without changing anything.
 export function planMerge(local, incoming) {
@@ -62,16 +73,18 @@ export function planMerge(local, incoming) {
 // older version goes into undo history. Playback settings follow whichever was set last.
 export function mergeRecords(local, incoming) {
   const bySong = new Map(local.songs.map(s => [s.id, s]));
+  const same = fromThisDevice(incoming);
   const songs = [], history = [];
   for (const s of incoming.songs) {
     const l = bySong.get(s.id);
-    if (!l) { songs.push(s); continue; }
+    if (!l) { songs.push(same ? s : keepLocal(s, null)); continue; }
     const contentWinner = t(s.updatedAt) > t(l.updatedAt) ? s : l;
     const loser = contentWinner === s ? l : s;
     const settingsWinner = settingsTime(s) > settingsTime(l) ? s : l;
     const merged = { ...contentWinner };
     for (const k of SETTINGS) if (settingsWinner[k] !== undefined) merged[k] = settingsWinner[k];
     merged.settingsAt = settingsWinner.settingsAt || merged.settingsAt;
+    for (const k of DEVICE_LOCAL) merged[k] = l[k] ?? DEFAULTS[k]; // this device's zoom and speed stay
     if (t(s.updatedAt) !== t(l.updatedAt)) history.push({ songId: s.id, savedAt: db.now(), version: db.snapshot(loser), note: 'Replaced by a newer version during import' });
     if (JSON.stringify(merged) !== JSON.stringify(l)) songs.push(merged);
   }
@@ -87,6 +100,13 @@ export async function applyMerge(incoming) {
   await db.writeLibrary(mergeRecords(local, incoming));
 }
 
+export function replaceRecords(local, incoming) {
+  if (fromThisDevice(incoming)) return incoming.songs;
+  const bySong = new Map(local.songs.map(s => [s.id, s]));
+  return incoming.songs.map(s => keepLocal(s, bySong.get(s.id)));
+}
+
 export async function applyReplace(incoming) {
-  await db.writeLibrary({ clearFirst: true, songs: incoming.songs, setlists: incoming.setlists, history: incoming.history });
+  const songs = replaceRecords({ songs: await db.getAll('songs') }, incoming);
+  await db.writeLibrary({ clearFirst: true, songs, setlists: incoming.setlists, history: incoming.history });
 }
