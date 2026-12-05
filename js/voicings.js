@@ -26,7 +26,7 @@ export function fromLibrary(data) {
 let YOURS = BUILTIN;
 try {
   const res = await fetch(new URL('../voicings.json', import.meta.url), { cache: 'no-cache' });
-  if (res.ok) { const lib = fromLibrary(await res.json()); if (Object.keys(lib).length) YOURS = lib; }
+  if (res.ok) { const data = await res.json(); const lib = fromLibrary(data); if (Object.keys(lib).length) { YOURS = lib; PRIMARY = [...new Set((data.voicings || []).map(v => v && v.name).filter(Boolean))]; } }
 } catch (e) { /* offline with nothing cached: keep the built-in copy */ }
 
 // Common open and first-position shapes.
@@ -95,7 +95,8 @@ function movable(rootIdx, quality) {
 }
 
 // Names of the chords in Jeff's own library (voicings.json), for substitution ideas.
-export function libraryNames() { return Object.keys(YOURS); }
+let PRIMARY = null; // main names only (not aliases like Emadd2 for Em(add9))
+export function libraryNames() { return PRIMARY || Object.keys(YOURS); }
 
 // All shapes for a chord name, best first. Each: {frets:[6], label}
 export function voicingsFor(name) {

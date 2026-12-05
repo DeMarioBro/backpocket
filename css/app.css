@@ -116,6 +116,9 @@ a { color: inherit; text-decoration: none; }
 .ln.no-chords .slot { display: none; }
 .ch { margin: 0 0.25em 0 -0.18em; padding: 0.05em 0.3em; border-radius: 6px; background: var(--pill); color: var(--chord); font-family: var(--mono); font-weight: 600; font-size: 0.88em; line-height: 1.25; }
 .ch.own { box-shadow: inset 0 -2px 0 var(--chord); }
+/* No text selection or copy bubble in the song view and pop-up panels (long-press would grab text) */
+.songview, .sheet, .stage { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.songview input, .songview textarea, .sheet input, .sheet textarea { -webkit-user-select: text; user-select: text; }
 button.ch { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; transition: transform 0.15s ease; }
 button.ch.pressing { transform: scale(1.12); } /* grows while you hold it: long-press opens substitutions */
 .hear { display: inline-flex; align-items: center; gap: 6px; margin: 4px auto 12px; padding: 7px 14px; border-radius: 18px; background: var(--fill); color: var(--tint); font-size: 15px; font-weight: 600; }
@@ -274,7 +277,8 @@ button.ch.pressing { transform: scale(1.12); } /* grows while you hold it: long-
 .palette { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
 .palette::-webkit-scrollbar { display: none; }
 .raw { width: 100%; min-height: 60vh; border: 0; border-radius: 12px; background: var(--fill); padding: 12px; font-family: var(--mono); font-size: 14px; line-height: 1.6; outline: none; resize: none; }
-.ed-sec { font-family: var(--sans); font-size: 13px; font-weight: 600; color: var(--secondary); margin: 14px 0 4px; }
+.ed-sec { font-family: var(--sans); font-size: max(13px, 0.82em); font-weight: 700; color: var(--sechead); letter-spacing: 0.06em; text-transform: uppercase; margin: 3.4em 0 0.55em; } /* matches song and stage view headings */
+.edlines > .ed-sec:first-child { margin-top: 0.4em; }
 .ed-other { font-family: var(--mono); font-size: 13px; color: var(--secondary); white-space: pre; overflow-x: auto; margin-bottom: 10px; }
 
 /* Cards (iPad library) */

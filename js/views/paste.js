@@ -143,7 +143,7 @@ export async function render(root) {
       readFields();
       const song = db.newSong({
         title: result.title.trim() || 'Untitled', artist: result.artist.trim(), key: result.key, capo: result.capo,
-        tuning: result.tuning.trim() || 'Standard', body: bodyWithNames(), tags: result.artist.trim() ? ['Unchecked', 'Cover'] : ['Unchecked']
+        tuning: result.tuning.trim() || 'Standard', body: bodyWithNames(), tags: result.artist.trim() ? ['Review', 'Cover'] : ['Review']
       });
       await db.saveSong(song);
       pending = '';

@@ -1,7 +1,7 @@
 // Long-press substitutions: other chords to try in place of one (D → Dmaj7, Dsus2, D/F#…),
 // and rewriting the song when one is chosen.
 import { parseChord, noteIndex, noteName, transposeChord, prefersFlats, chordsIn } from './theory.js';
-import { voicingsFor, libraryNames } from './voicings.js';
+import { voicingsFor, libraryNames, normQuality } from './voicings.js';
 import { chordMapper } from './views/common.js';
 
 // Candidate chords for `name`, Jeff's own shapes with the same root first. Only chords with a
@@ -18,9 +18,12 @@ export function substitutions(name) {
   if (c.bass) list.unshift(R + q);
   const same = n => { const p = parseChord(n); return p && noteIndex(p.root) === i; };
   const yours = libraryNames().filter(same);
-  const seen = new Set([name]), out = [];
+  // Same chord, different spelling (Em(add9), Emadd9, Emadd2: a 2nd and a 9th are the same note)
+  // counts once.
+  const id = n => { const p = parseChord(n); return p ? noteIndex(p.root) + ':' + normQuality(p.quality).replace(/[()]/g, '') + ':' + (p.bass ? noteIndex(p.bass) : '') : n; };
+  const seen = new Set([id(name)]), out = [];
   for (const n of [...yours, ...list]) {
-    if (seen.has(n)) continue; seen.add(n);
+    if (seen.has(id(n))) continue; seen.add(id(n));
     if (voicingsFor(n).length) out.push(n);
   }
   return out.slice(0, 14);

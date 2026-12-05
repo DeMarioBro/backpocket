@@ -2,7 +2,7 @@
 import * as db from './db.js';
 import { toast } from './ui.js';
 
-export const APP_VERSION = '1.0.23';
+export const APP_VERSION = '1.0.24';
 
 const routes = [
   [/^#\/songs$/, () => import('./views/library.js')],
@@ -91,6 +91,16 @@ document.addEventListener('dblclick', e => e.preventDefault(), { passive: false 
 
 async function start() {
   applyTheme(await db.getSetting('theme', 'auto'));
+  // The Unchecked tag was renamed Review (1.0.24). Rename it on any song that still has it,
+  // including songs that arrive later from an older backup file.
+  try {
+    for (const sg of await db.getAll('songs')) {
+      if ((sg.tags || []).includes('Unchecked')) {
+        sg.tags = [...new Set(sg.tags.map(t => t === 'Unchecked' ? 'Review' : t))];
+        sg.updatedAt = db.now(); await db.put('songs', sg);
+      }
+    }
+  } catch (e) { /* leave tags as they are */ }
   themeReady = true;
   db.requestPersistence();
   window.addEventListener('hashchange', route);
