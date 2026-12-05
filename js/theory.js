@@ -122,3 +122,48 @@ export function chordsIn(body) {
   while ((m = re.exec(body || ''))) if (parseChord(m[1])) out.push(m[1]);
   return out;
 }
+
+// ---- Tunings (low string to high) ----
+export const STANDARD_TUNING = ['E', 'A', 'D', 'G', 'B', 'E'];
+export const TUNING_PRESETS = [
+  ['Standard', 'E A D G B E'], ['Half step down', 'Eb Ab Db Gb Bb Eb'], ['Whole step down', 'D G C F A D'],
+  ['Drop D', 'D A D G B E'], ['Double drop D', 'D A D G B D'], ['DADGAD', 'D A D G A D'],
+  ['Open D', 'D A D F# A D'], ['Open G', 'D G D G B D'], ['Open E', 'E B E G# B E']
+];
+const STRING_NAMES = ['Low E', 'A', 'D', 'G', 'B', 'High E'];
+
+// "Standard", "Drop D", "E A D G B D", "EADGBD" -> ['E','A','D','G','B','D'] (or null)
+export function parseTuning(t) {
+  const str = String(t || '').trim();
+  if (!str || /^standard$/i.test(str)) return [...STANDARD_TUNING];
+  const preset = TUNING_PRESETS.find(([n]) => n.toLowerCase() === str.toLowerCase());
+  if (preset) return preset[1].split(' ');
+  const notes = str.match(/[A-Ga-g][#b]?/g);
+  if (!notes || notes.length !== 6) return null;
+  return notes.map(n => n[0].toUpperCase() + n.slice(1));
+}
+
+export function tuningString(notes) {
+  const s = notes.join(' ');
+  return s === STANDARD_TUNING.join(' ') ? 'Standard' : s;
+}
+
+export function isStandardTuning(t) { const n = parseTuning(t); return !n || n.join(' ') === STANDARD_TUNING.join(' '); }
+
+// A friendly name: a preset's name, or the strings that differ ("High E → D").
+export function tuningLabel(t) {
+  const n = parseTuning(t);
+  if (!n) return String(t || 'Standard');
+  const s = n.join(' ');
+  const preset = TUNING_PRESETS.find(([, v]) => v === s);
+  if (preset) return preset[0];
+  const diffs = n.map((note, i) => (noteIndex(note) !== noteIndex(STANDARD_TUNING[i]) ? `${STRING_NAMES[i]} → ${note}` : null)).filter(Boolean);
+  return diffs.length <= 2 ? diffs.join(', ') : s;
+}
+
+export function stringName(i) { return STRING_NAMES[i]; }
+
+export function shiftNote(note, semis) {
+  const flat = /b$/.test(note);
+  return noteName(noteIndex(note) + semis, flat);
+}

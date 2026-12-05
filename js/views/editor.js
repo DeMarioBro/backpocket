@@ -118,7 +118,7 @@ export async function render(root, params) {
         <div style="padding:0 16px"><textarea class="raw" id="raw" spellcheck="false" autocapitalize="sentences" placeholder="{comment: Verse 1}&#10;[G]First line of the [D]song">${esc(draft.body)}</textarea></div>${detailsHTML()}`;
       bar.innerHTML = '';
     } else {
-      sc.innerHTML = `${metaHTML()}<div class="edlines" style="padding:8px 20px 20px">${linesHTML()}</div>
+      sc.innerHTML = `${metaHTML()}<div class="edlines" style="padding:8px 20px 20px;--fs:${(17 * (original.zoom || 1)).toFixed(1)}px">${linesHTML()}</div>
         <div style="padding:0 20px 6px;font-size:13px;color:var(--secondary);line-height:1.4">Tap a letter to add a chord. Tap a chord to select it, then drag it, nudge it, or pick a new one below.</div>${detailsHTML()}`;
       drawBar();
     }

@@ -3,7 +3,7 @@
 import * as db from '../db.js';
 import { go } from '../app.js';
 import { esc, icon, sheet, toast, isLandscapeTablet } from '../ui.js';
-import { transposeKey, suggestKeys, chordsIn, parseKey, keyName } from '../theory.js';
+import { transposeKey, suggestKeys, chordsIn, parseKey, keyName, isStandardTuning, tuningLabel, parseTuning, tuningString, TUNING_PRESETS, stringName, shiftNote } from '../theory.js';
 import { voicingsFor, diagramSVG } from '../voicings.js';
 import { songHTML, songMeta, byTitle, TAGS } from './common.js';
 import { AutoScroller, pinchZoom, keepAwake, pageSwipe, slideIn, clampSpeed } from './playback.js';
@@ -38,13 +38,13 @@ export async function render(root, [id], query) {
     root.innerHTML = `
       <div class="songview">
         ${withSidebar ? `<aside class="sidebar" id="sidebar"></aside>` : ''}
-        <main class="songmain">
+        <main class="songmain"><div class="slider" id="slider">
           <div class="songscroll" id="sc"><div id="pad"></div><div class="songbody songtext${landscape && !withSidebar ? ' cols2' : ''}" id="body"></div></div>
           <header class="songhead" id="head"></header>
           <div class="topstrip"></div>
           <div class="playbar" id="bar"></div>
           <div class="hud" id="hud"></div>
-        </main>
+        </div></main>
       </div>`;
     const sc = root.querySelector('#sc'), head = root.querySelector('#head'), body = root.querySelector('#body');
     const pad = root.querySelector('#pad'), bar = root.querySelector('#bar'), hud = root.querySelector('#hud');
@@ -53,36 +53,37 @@ export async function render(root, [id], query) {
     const applyZoom = () => { body.style.setProperty('--fs', fontPx().toFixed(1) + 'px'); };
     const drawBody = () => { body.innerHTML = songHTML(song); applyZoom(); };
 
-    function headHTML() {
-      const t = song.transpose || 0, capo = song.capo || 0;
-      const shapeKey = song.key ? transposeKey(song.key, t) : '';
-      const sound = song.key ? transposeKey(song.key, t + capo) : '';
+    function headHTML(s = song, peek = false) {
+      const details = detailsOpen && !peek;
+      const t = s.transpose || 0, capo = s.capo || 0;
+      const shapeKey = s.key ? transposeKey(s.key, t) : '';
+      const sound = s.key ? transposeKey(s.key, t + capo) : '';
       const chips = [];
       if (capo) chips.push(`Capo ${capo}${shapeKey ? ` · ${shapeKey} shapes` : ''}`);
       if (capo && sound) chips.push(`Sounds like ${sound}`);
       if (!capo && shapeKey) chips.push(`Key of ${shapeKey}`);
-      if (song.tuning && song.tuning !== 'Standard') chips.push(song.tuning);
-      const sugg = !song.key ? suggestKeys(chordsIn(song.body)) : [];
+      if (!isStandardTuning(s.tuning)) chips.push('Tuning: ' + tuningLabel(s.tuning));
+      const sugg = !s.key ? suggestKeys(chordsIn(s.body)) : [];
       return `
         <div class="navbar">
           ${landscape ? `<button class="nb" id="sbtoggle" aria-label="${withSidebar ? 'Hide song list' : 'Show song list'}">${icon.sidebar}</button>` : `<a class="nb" href="${esc(backHref)}">${icon.back}<span style="max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(backLabel)}</span></a>`}
           <span class="spacer"></span>
           ${landscape ? `<span class="lbl" style="font-size:15px;color:var(--secondary);margin-right:6px">Transpose <b style="color:var(--label)">${t > 0 ? '+' + t : t}</b></span><span class="stepper" style="margin-right:6px"><button data-act="tdown" aria-label="Transpose down">−</button><i></i><button data-act="tup" aria-label="Transpose up">+</button></span>` : ''}
-          <button class="nb heart${song.favorite ? ' on' : ''}" data-act="fav" aria-pressed="${!!song.favorite}" aria-label="${song.favorite ? 'Remove from favorites' : 'Add to favorites'}">${icon.heart}</button>
-          <a class="nb" href="#/edit/${esc(song.id)}">Edit</a>
+          <button class="nb heart${s.favorite ? ' on' : ''}" data-act="fav" aria-pressed="${!!s.favorite}" aria-label="${s.favorite ? 'Remove from favorites' : 'Add to favorites'}">${icon.heart}</button>
+          <a class="nb" href="#/edit/${esc(s.id)}">Edit</a>
         </div>
         <div class="info">
-          <h1>${esc(song.title || 'Untitled')}</h1>
-          ${song.artist ? `<div class="artist">${esc(song.artist)}</div>` : ''}
+          <h1>${esc(s.title || 'Untitled')}</h1>
+          ${s.artist ? `<div class="artist">${esc(s.artist)}</div>` : ''}
           <div class="chiprow">${chips.map(c => `<button class="pillinfo" data-act="details" aria-label="${esc(c)}, show details">${esc(c)}</button>`).join('')}${capo ? '' : `<button class="pillinfo" data-act="capoon">Add capo</button>`}
-            <button class="chip small${detailsOpen ? ' on' : ''}" data-act="details" aria-expanded="${detailsOpen}">Details ${detailsOpen ? '▴' : '▾'}</button></div>
+            <button class="chip small${details ? ' on' : ''}" data-act="details" aria-expanded="${details}">Details ${details ? '▴' : '▾'}</button></div>
           ${landscape ? '' : `<div class="controls"><span class="lbl">Transpose <b>${t > 0 ? '+' + t : t}</b>${t ? ` <button data-act="treset" style="color:var(--tint);font-size:15px;margin-left:6px">Reset</button>` : ''}</span>
             <span class="stepper"><button data-act="tdown" aria-label="Transpose down">−</button><i></i><button data-act="tup" aria-label="Transpose up">+</button></span></div>`}
-          ${detailsOpen ? `<div class="details">
-            <div class="drow"><span class="k">Key (as written)</span>${song.key ? `<input id="keyin" value="${esc(song.key)}" aria-label="Key" autocomplete="off">` : (sugg.length ? sugg.map(k => `<button class="chip small tint" data-key="${esc(k)}">${esc(k)}</button>`).join('') + `<input id="keyin" placeholder="Set" aria-label="Key" style="width:56px">` : `<input id="keyin" placeholder="Not set" aria-label="Key">`)}</div>
+          ${details ? `<div class="details">
+            <div class="drow"><span class="k">Key (as written)</span>${s.key ? `<input id="keyin" value="${esc(s.key)}" aria-label="Key" autocomplete="off">` : (sugg.length ? sugg.map(k => `<button class="chip small tint" data-key="${esc(k)}">${esc(k)}</button>`).join('') + `<input id="keyin" placeholder="Set" aria-label="Key" style="width:56px">` : `<input id="keyin" placeholder="Not set" aria-label="Key">`)}</div>
             <div class="drow"><span class="k">Capo</span><b style="min-width:24px;text-align:center">${capo || 'None'}</b><span class="stepper"><button data-act="cdown" aria-label="Capo down">−</button><i></i><button data-act="cup" aria-label="Capo up">+</button></span></div>
-            <div class="drow"><span class="k">Tuning</span><input id="tunin" value="${esc(song.tuning || 'Standard')}" aria-label="Tuning"></div>
-            <div class="drow" style="flex-wrap:wrap;padding:8px 0;gap:6px"><span class="k" style="flex-basis:100%">Tags</span>${TAGS.map(tg => `<button class="chip small${(song.tags || []).includes(tg) ? ' on' : ''}" data-tagt="${tg}">${tg}</button>`).join('')}</div>
+            <div class="drow"><span class="k">Tuning</span><button data-act="tuning" style="color:var(--tint);font-size:15px">${esc(tuningLabel(s.tuning))} ›</button></div>
+            <div class="drow" style="flex-wrap:wrap;padding:8px 0;gap:6px"><span class="k" style="flex-basis:100%">Tags</span>${TAGS.map(tg => `<button class="chip small${(s.tags || []).includes(tg) ? ' on' : ''}" data-tagt="${tg}">${tg}</button>`).join('')}</div>
           </div>` : ''}
         </div>
         <div class="hr"></div>`;
@@ -105,14 +106,14 @@ export async function render(root, [id], query) {
     }
     sc.addEventListener('scroll', onScroll, { passive: true });
 
-    function drawBar() {
-      const playing = scroller && scroller.playing;
-      bar.innerHTML = `
+    function barHTML(s = song, idx = setIdx, playing = false) {
+      return `
         <button class="play" data-act="play" aria-label="${playing ? 'Pause auto-scroll' : 'Start auto-scroll'}">${playing ? icon.pause : icon.play}</button>
-        <div class="speed"><button data-act="slower" aria-label="Slower">−</button><div class="val"><b>${song.speed || 100}%</b><small>Scroll speed</small></div><button data-act="faster" aria-label="Faster">+</button></div>
-        ${set ? `<span class="setpos">${setIdx + 1} of ${setIds.length}</span>` : ''}
-        <a class="nb" href="#/stage/${esc(song.id)}${set ? `?set=${esc(set.id)}&i=${setIdx}` : ''}" aria-label="Stage mode">${icon.stage}</a>`;
+        <div class="speed"><button data-act="slower" aria-label="Slower">−</button><div class="val"><b>${s.speed || 100}%</b><small>Scroll speed</small></div><button data-act="faster" aria-label="Faster">+</button></div>
+        ${set ? `<span class="setpos">${idx + 1} of ${setIds.length}</span>` : ''}
+        <a class="nb" href="#/stage/${esc(s.id)}${set ? `?set=${esc(set.id)}&i=${idx}` : ''}" aria-label="Stage mode">${icon.stage}</a>`;
     }
+    function drawBar() { bar.innerHTML = barHTML(song, setIdx, !!(scroller && scroller.playing)); }
 
     let hudT;
     const showHud = text => { hud.textContent = text; hud.classList.add('show'); clearTimeout(hudT); hudT = setTimeout(() => hud.classList.remove('show'), 900); };
@@ -149,6 +150,7 @@ export async function render(root, [id], query) {
         case 'fav': await save({ favorite: !song.favorite }); drawHead(); if (withSidebar) drawSidebar(); break;
         case 'details': detailsOpen = !detailsOpen; drawHead(); break;
         case 'capoon': detailsOpen = true; await save({ capo: 1 }); drawHead(); break;
+        case 'tuning': openTuning(); break;
         case 'play': scroller.toggle(); break;
         case 'slower': setSpeed((song.speed || 100) - step); break;
         case 'faster': setSpeed((song.speed || 100) + step); break;
@@ -164,7 +166,6 @@ export async function render(root, [id], query) {
         if (!k) { toast('Use a key like G, Em or Bb'); e.target.value = song.key || ''; return; }
         await saveContent({ key: keyName(k) }); drawHead();
       }
-      if (e.target.id === 'tunin') { await saveContent({ tuning: e.target.value.trim() || 'Standard' }); drawHead(); }
     }
 
     cleanups.push(pinchZoom(sc, {
@@ -172,13 +173,39 @@ export async function render(root, [id], query) {
       set: z => { song.zoom = z; applyZoom(); showHud(`Text size ${Math.round(z * 100)}%`); },
       onEnd: z => save({ zoom: z })
     }));
+    // Tap near the top of the screen to scroll faster, near the bottom for slower (like stage mode).
+    let tap = null;
+    const onDown = e => { tap = { x: e.clientX, y: e.clientY, t: Date.now() }; };
+    const onUp = e => {
+      if (!tap) return;
+      const moved = Math.hypot(e.clientX - tap.x, e.clientY - tap.y), quick = Date.now() - tap.t < 350; tap = null;
+      if (moved > 10 || !quick || e.target.closest('.ch, button, a, input')) return;
+      const h = bar.getBoundingClientRect().top || window.innerHeight; // the visible lyrics end at the play bar
+      if (e.clientY < h * 0.28) { setSpeed((song.speed || 100) + step); showHud(`Faster · ${song.speed}%`); }
+      else if (e.clientY > h * 0.72) { setSpeed((song.speed || 100) - step); showHud(`Slower · ${song.speed}%`); }
+    };
+    sc.addEventListener('pointerdown', onDown); sc.addEventListener('pointerup', onUp);
+    cleanups.push(() => { sc.removeEventListener('pointerdown', onDown); sc.removeEventListener('pointerup', onUp); });
+
+    // Set lists: the neighbouring songs are drawn just off-screen, so a swipe reveals them.
     if (set) {
-      const mainEl = root.querySelector('.songmain');
-      cleanups.push(pageSwipe(sc, mainEl, {
+      const slider = root.querySelector('#slider');
+      const peek = async (dir) => {
+        const ni = setIdx + dir; if (ni < 0 || ni >= setIds.length) return;
+        const s2 = await db.get('songs', setIds[ni]); if (!s2) return;
+        const el = document.createElement('div');
+        el.className = 'peek'; el.setAttribute('aria-hidden', 'true');
+        el.style.left = (dir * 100) + '%';
+        el.innerHTML = `<div class="songscroll"><div class="pk-pad"></div><div class="songbody songtext${landscape && !withSidebar ? ' cols2' : ''}" style="--fs:${(BASE_PX * (s2.zoom || 1)).toFixed(1)}px">${songHTML(s2)}</div></div>
+          <header class="songhead">${headHTML(s2, true)}</header><div class="topstrip"></div><div class="playbar">${barHTML(s2, ni)}</div>`;
+        slider.append(el);
+        requestAnimationFrame(() => { el.querySelector('.pk-pad').style.height = (el.querySelector('.songhead').offsetHeight + 16) + 'px'; });
+      };
+      peek(1); peek(-1);
+      cleanups.push(pageSwipe(sc, slider, {
         canGo: dir => setIdx + dir >= 0 && setIdx + dir < setIds.length,
-        onCommit: dir => { const ni = setIdx + dir; sessionStorage.setItem('bp-slide', String(dir)); go(`#/song/${setIds[ni]}?set=${set.id}&i=${ni}`, { replace: true }); }
+        onCommit: dir => { const ni = setIdx + dir; go(`#/song/${setIds[ni]}?set=${set.id}&i=${ni}`, { replace: true }); }
       }));
-      slideIn(mainEl);
     }
 
     // iPad landscape sidebar
@@ -200,6 +227,25 @@ export async function render(root, [id], query) {
     }
     if (withSidebar) drawSidebar();
 
+    // Tuning: presets or string by string.
+    function openTuning() {
+      let notes = parseTuning(song.tuning) || parseTuning('Standard');
+      const sh = sheet(`<div class="grabber"></div><div class="sheet-h"><h3>Tuning</h3><button class="nb strong" id="tdone">Done</button></div><div class="sheet-b" id="tb"></div>`);
+      const draw = () => {
+        const cur = notes.join(' ');
+        sh.el.querySelector('#tb').innerHTML = `
+          <div class="chips" style="padding:0 0 12px;flex-wrap:wrap">${TUNING_PRESETS.map(([n, v]) => `<button class="chip small${v === cur ? ' on' : ''}" data-preset="${esc(v)}">${esc(n)}</button>`).join('')}</div>
+          <div class="group" style="margin:0">${notes.map((n, i) => `<div class="field"><span class="k">${esc(stringName(5 - i))}</span><b style="flex:1;text-align:right;font-family:var(--mono)">${esc(notes[5 - i])}</b><span class="stepper"><button data-str="${5 - i}" data-d="-1" aria-label="Tune ${esc(stringName(5 - i))} down">−</button><i></i><button data-str="${5 - i}" data-d="1" aria-label="Tune ${esc(stringName(5 - i))} up">+</button></span></div>`).join('')}</div>
+          <div class="group-f" style="padding-left:4px">${esc(tuningLabel(cur))} · low to high: ${esc(cur)}. Chord diagrams still show standard-tuning shapes.</div>`;
+      };
+      draw();
+      sh.el.addEventListener('click', async e => {
+        const p = e.target.closest('[data-preset]'); if (p) { notes = p.dataset.preset.split(' '); draw(); return; }
+        const b = e.target.closest('[data-str]'); if (b) { const i = Number(b.dataset.str); notes[i] = shiftNote(notes[i], Number(b.dataset.d)); draw(); return; }
+        if (e.target.closest('#tdone')) { sh.close(); await saveContent({ tuning: tuningString(notes) }); drawHead(); }
+      });
+    }
+
     // Chord shapes sheet
     function openChord(name) {
       const vs = voicingsFor(name);
@@ -216,7 +262,8 @@ export async function render(root, [id], query) {
           <div class="dots">${vs.map((_, k) => `<span class="${k === i ? 'on' : ''}"></span>`).join('')}</div>
           <div class="vlabel">${esc(vs[i].label || `Shape ${i + 1} of ${vs.length}`)}</div>
           <button class="btn block ${saved ? 'secondary' : ''}" data-save ${saved ? 'disabled' : ''}>${saved ? '✓ Saved for This Song' : 'Use This Shape for This Song'}</button>
-          ${song.capo ? `<div class="vlabel" style="margin-top:10px">The shape you play with capo ${song.capo}</div>` : ''}`;
+          ${song.capo ? `<div class="vlabel" style="margin-top:10px">The shape you play with capo ${song.capo}</div>` : ''}
+          ${isStandardTuning(song.tuning) ? '' : `<div class="vlabel" style="margin-top:6px">Shown in standard tuning. This song uses ${esc(tuningLabel(song.tuning))}.</div>`}`;
       };
       drawSheet();
       s.el.addEventListener('click', async e => {

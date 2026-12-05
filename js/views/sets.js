@@ -20,6 +20,13 @@ export async function render(root) {
       </div>
     </div>`;
   const create = async () => {
+    // iOS only opens the keyboard for focus that starts inside the tap itself, so focus a
+    // stand-in field now; the set's name field takes the focus over once it appears.
+    const proxy = document.createElement('input');
+    proxy.id = 'kbproxy'; proxy.setAttribute('aria-hidden', 'true');
+    proxy.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;font-size:16px;border:0;padding:0';
+    document.body.append(proxy); proxy.focus();
+    setTimeout(() => proxy.remove(), 3000);
     const t = db.now();
     const s = { id: db.uid(), name: 'New Set', date: today, songIds: [], createdAt: t, updatedAt: t };
     await db.put('setlists', s);

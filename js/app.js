@@ -2,7 +2,7 @@
 import * as db from './db.js';
 import { toast } from './ui.js';
 
-export const APP_VERSION = '1.0.3';
+export const APP_VERSION = '1.0.4';
 
 const routes = [
   [/^#\/songs$/, () => import('./views/library.js')],
@@ -46,7 +46,7 @@ async function route() {
   if (cleanup) { try { cleanup(); } catch (e) { console.error(e); } cleanup = null; }
   document.getElementById('overlay').innerHTML = '';
   const app = document.getElementById('app');
-  app.innerHTML = '';
+  // The old screen stays up until the new one draws over it, so there's never a blank flash.
   const tabbar = document.getElementById('tabbar');
   const showTabs = SHOW_TABS.some(re => re.test(path));
   tabbar.hidden = !showTabs;

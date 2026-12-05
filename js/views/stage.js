@@ -4,9 +4,10 @@ import * as db from '../db.js';
 import { go } from '../app.js';
 import { esc, icon } from '../ui.js';
 import { songHTML } from './common.js';
-import { AutoScroller, pinchZoom, keepAwake, pageSwipe, slideIn, clampSpeed } from './playback.js';
+import { AutoScroller, pinchZoom, keepAwake, pageSwipe, clampSpeed } from './playback.js';
+import { isStandardTuning, tuningLabel } from '../theory.js';
 
-const BASE_PX = 22;
+const BASE_PX = 17; // same as the song view, so a song's zoom looks identical in both
 
 export async function render(root, [id], query) {
   let song = await db.get('songs', id);
@@ -15,12 +16,13 @@ export async function render(root, [id], query) {
   const setIds = set ? (set.songIds || []) : [];
   let setIdx = set ? (query.i !== undefined ? Number(query.i) : setIds.indexOf(id)) : -1;
   const step = await db.getSetting('speedStep', 5);
+  const info = (s, i) => esc(s.title || '') + (set ? ` · ${i + 1} of ${setIds.length}` : '') + (s.capo ? ` · Capo ${s.capo}` : '') + (isStandardTuning(s.tuning) ? '' : ` · ${esc(tuningLabel(s.tuning))}`);
   const exitHref = `#/song/${id}${set ? `?set=${set.id}&i=${setIdx}` : ''}`;
 
   root.innerHTML = `
-    <div class="stage">
+    <div class="stage"><div class="slider" id="slider">
       <div class="songscroll" id="sc"><div class="songbody songtext" id="body"></div></div>
-      <div class="stinfo">${esc(song.title || '')}${set ? ` · ${setIdx + 1} of ${setIds.length}` : ''}${song.capo ? ` · Capo ${song.capo}` : ''}</div>
+      <div class="stinfo">${info(song, setIdx)}</div></div>
       <a class="stx" href="${esc(exitHref)}" aria-label="Exit stage mode">${icon.x}</a>
       <div class="bighud" id="hud"></div>
     </div>`;
@@ -59,12 +61,21 @@ export async function render(root, [id], query) {
     set: z => { song.zoom = z; body.style.setProperty('--fs', fontPx() + 'px'); },
     onEnd: z => db.saveSettings(song.id, { zoom: z })
   });
-  const stageEl = root.querySelector('.stage');
-  const unswipe = set ? pageSwipe(sc, stageEl, {
+  // Neighbouring songs in the set sit just off-screen so a swipe reveals them.
+  const slider = root.querySelector('#slider');
+  const peek = async dir => {
+    const ni = setIdx + dir; if (ni < 0 || ni >= setIds.length) return;
+    const s2 = await db.get('songs', setIds[ni]); if (!s2) return;
+    const el = document.createElement('div');
+    el.className = 'peek'; el.setAttribute('aria-hidden', 'true'); el.style.left = (dir * 100) + '%';
+    el.innerHTML = `<div class="songscroll"><div class="songbody songtext" style="--fs:${(BASE_PX * (s2.zoom || 1)).toFixed(1)}px">${songHTML(s2, { tappable: false })}</div></div><div class="stinfo">${info(s2, ni)}</div>`;
+    slider.append(el);
+  };
+  if (set) { peek(1); peek(-1); }
+  const unswipe = set ? pageSwipe(sc, slider, {
     canGo: dir => setIdx + dir >= 0 && setIdx + dir < setIds.length,
-    onCommit: dir => { const ni = setIdx + dir; sessionStorage.setItem('bp-slide', String(dir)); go(`#/stage/${setIds[ni]}?set=${set.id}&i=${ni}`, { replace: true }); }
+    onCommit: dir => { const ni = setIdx + dir; go(`#/stage/${setIds[ni]}?set=${set.id}&i=${ni}`, { replace: true }); }
   }) : () => {};
-  if (set) slideIn(stageEl);
   const unwake = keepAwake();
 
   return () => { scroller.destroy(); unpinch(); unswipe(); unwake(); sc.removeEventListener('pointerdown', onDown); sc.removeEventListener('pointerup', onUp); };

@@ -36,7 +36,7 @@ export async function render(root, [id], query) {
         ${editing ? `<div class="group" style="margin-top:22px"><button class="row" id="dup"><span class="body"><span class="grow t">Duplicate Set</span></span></button><button class="row" id="delset"><span class="body"><span class="grow t" style="color:var(--danger)">Delete Set</span></span></button></div>` : ''}
       </div>
       ${ids.length && !editing ? `<div style="position:absolute;left:0;right:0;bottom:0;padding:12px 16px calc(12px + var(--safe-bottom));background:var(--material);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)"><a class="btn block" href="#/song/${esc(ids[0])}?set=${esc(set.id)}&i=0">${icon.play} Play Set</a></div>` : ''}`;
-    if (editing && query.new) { const nm = v.querySelector('#nm'); if (nm) { nm.focus(); nm.select(); } query.new = 0; }
+    if (editing && query.new) { const nm = v.querySelector('#nm'); if (nm) { nm.focus(); nm.select(); nm.setSelectionRange(0, nm.value.length); } document.getElementById('kbproxy')?.remove(); query.new = 0; }
   }
   draw();
 
