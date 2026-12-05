@@ -4,8 +4,8 @@ import { serializeBody, parseBody } from './chordpro.js';
 import { suggestKeys, chordsIn, parseKey, transposeKey, keyName } from './theory.js';
 
 
-const QUALITY = '(?:maj|min|dim|aug|sus|add|m(?!a)|M|\\+|°|ø|\\d|[#b](?=\\d)|\\(|\\))*';
-const CHORD_RE = new RegExp('^[A-G][#b]?' + QUALITY + '\\*?(?:/[A-G][#b]?)?$'); // a trailing * marks a special voicing on UG
+const QUALITY = '(?:maj|min|dim|aug|sus|add|m(?!aj)|M|\\+|°|ø|\\d|[#b](?=\\d)|\\(|\\))*';
+const CHORD_RE = new RegExp('^[A-G][#b]?' + QUALITY + '(?:/\\d+)*\\*?(?:/[A-G][#b]?)?$'); // a trailing * marks a special voicing on UG
 const MARKER_RE = /^(?:\(?x\s?\d+\)?|\(?\d+\s?x\)?|\|+|-+|%|N\.?C\.?|\/+|\.\.\.?)$/i;
 const SECTION_WORDS = 'intro|verse|pre-?chorus|chorus|bridge|outro|solo|interlude|instrumental|refrain|hook|coda|break|tag|ending|riff|post-?chorus';
 const BARE_SECTION_RE = new RegExp('^\\s*((?:' + SECTION_WORDS + ')(?:\\s*\\d+)?)\\s*:?\\s*(\\(?x\\s?\\d+\\)?)?\\s*$', 'i');

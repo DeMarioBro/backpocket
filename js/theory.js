@@ -54,7 +54,8 @@ export function transposeKey(key, semis) {
 
 // Splits a chord into root, quality and optional bass: "F#m7/C#" -> {root:'F#', quality:'m7', bass:'C#'}
 export function parseChord(chord) {
-  const m = String(chord).match(/^([A-G][#b]?)([^/]*)(?:\/([A-G][#b]?))?$/);
+  // A slash followed by a number is part of the chord (G6/9, Dadd9/11); a slash and a note is the bass.
+  const m = String(chord).match(/^([A-G][#b]?)((?:[^/]|\/(?=\d))*)(?:\/([A-G][#b]?))?$/);
   if (!m) return null;
   return { root: m[1], quality: m[2] || '', bass: m[3] || '' };
 }

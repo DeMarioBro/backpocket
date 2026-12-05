@@ -4,12 +4,30 @@
 import { noteIndex, parseChord, noteName } from './theory.js';
 
 // Jeff's own shapes come first, labeled "Your voicing".
-const YOURS = {
+// voicings.json (next to index.html) is the source of truth; this copy is only a
+// fallback for the rare first launch with no connection.
+const BUILTIN = {
   'Dmaj7': ['x57670'], 'Gmaj7': ['3x4430'], 'Bm(add11)': ['7x0770'], 'Aadd4': ['5x0650'],
   'G6': ['3x0430'], 'Dmaj9': ['x54650'], 'Dmaj9/F#': ['2x0220'], 'G': ['320033'], 'A': ['x02220'],
   'Dadd9': ['x57770', ['10', 'x', '0', '11', '10', '0']], 'Em7': ['079780'], 'Em(add9)': ['024000'],
   'A7sus4': ['554030', 'x07780']
 };
+
+// Build the lookup from voicings.json: name (and aliases) -> [{frets, label}].
+export function fromLibrary(data) {
+  const out = {};
+  for (const v of (data && data.voicings) || []) {
+    if (!v || !v.name || !Array.isArray(v.frets) || v.frets.length !== 6) continue;
+    for (const n of new Set([v.name, ...(v.aliases || [])])) (out[n] = out[n] || []).push({ frets: v.frets, label: v.label || '' });
+  }
+  return out;
+}
+
+let YOURS = BUILTIN;
+try {
+  const res = await fetch(new URL('../voicings.json', import.meta.url), { cache: 'no-cache' });
+  if (res.ok) { const lib = fromLibrary(await res.json()); if (Object.keys(lib).length) YOURS = lib; }
+} catch (e) { /* offline with nothing cached: keep the built-in copy */ }
 
 // Common open and first-position shapes.
 const OPEN = {
@@ -94,7 +112,7 @@ export function voicingsFor(name) {
     if (p.bass) { for (const r of [noteName(i, false), noteName(i, true)]) for (const b of [noteName(bi, false), noteName(bi, true)]) all.add(r + p.quality + '/' + b); }
     return [...all];
   };
-  for (const n of names(name)) (YOURS[n] || []).forEach(s => push(toArr(s), 'Your voicing'));
+  for (const n of names(name)) (YOURS[n] || []).forEach(s => push(toArr(s.frets || s), 'Your voicing' + (s.label ? ' · ' + s.label : '')));
   const qualities = [c.quality, q];
   for (const n of names(name)) (OPEN[n] || []).forEach(s => push(toArr(s), ''));
   if (c.bass) {

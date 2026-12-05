@@ -1,6 +1,6 @@
 // Back Pocket service worker: keeps the app working offline and updates it
 // the next time it's opened with an internet connection.
-const VERSION = 'bp-14a8af1195';
+const VERSION = 'bp-1.0.21';
 const FILES = [
   './',
   'css/app.css',
@@ -29,6 +29,7 @@ const FILES = [
   'js/views/stage.js',
   'js/voicings.js',
   'manifest.webmanifest',
+  'voicings.json',
 ];
 
 self.addEventListener('install', e => {
@@ -46,6 +47,14 @@ self.addEventListener('message', e => { if (e.data === 'skipWaiting') self.skipW
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  // The voicings library changes between app releases, so get the newest copy when online.
+  if (new URL(req.url).pathname.endsWith('/voicings.json')) {
+    e.respondWith(fetch(req).then(res => {
+      if (res.ok) { const copy = res.clone(); caches.open(VERSION).then(c => c.put(req, copy)); }
+      return res;
+    }).catch(() => caches.match(req, { ignoreSearch: true }).then(hit => hit || Response.error())));
+    return;
+  }
   e.respondWith(caches.match(req, { ignoreSearch: true }).then(hit => hit || fetch(req).then(res => {
     if (res.ok && res.type === 'basic') { const copy = res.clone(); caches.open(VERSION).then(c => c.put(req, copy)); }
     return res;

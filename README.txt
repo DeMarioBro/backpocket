@@ -27,3 +27,8 @@ INSTALL ON IPHONE AND IPAD
 UPDATING LATER
 Upload the new files over the old ones (same folder). Each device picks up the update
 the next time Back Pocket is opened with internet.
+
+YOUR CHORD VOICINGS (voicings.json)
+voicings.json holds your own chord shapes. They show first, labeled "Your voicing", when you tap
+a chord. Claude keeps this file up to date during songwriting sessions. Each device picks up a
+new version the next time Back Pocket is opened with internet; no app update is needed.
