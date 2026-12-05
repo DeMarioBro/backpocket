@@ -115,6 +115,7 @@ a { color: inherit; text-decoration: none; }
 .slot { height: 1.38em; display: flex; align-items: flex-start; }
 .ln.no-chords .slot { display: none; }
 .ch { margin: 0 0.25em 0 -0.18em; padding: 0.05em 0.3em; border-radius: 6px; background: var(--pill); color: var(--chord); font-family: var(--mono); font-weight: 600; font-size: 0.88em; line-height: 1.25; }
+.ch.own { box-shadow: inset 0 -2px 0 var(--chord); }
 .lyr { white-space: pre; line-height: 1.4; }
 .tab { margin: 0 0 0.6em; font-family: var(--mono); font-size: 0.82em; line-height: 1.45; overflow-x: auto; white-space: pre; }
 .note { margin: 0 0 0.8em; font-family: var(--sans); font-size: 15px; font-style: italic; color: var(--secondary); line-height: 1.45; }

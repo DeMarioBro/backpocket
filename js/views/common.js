@@ -26,6 +26,7 @@ export function chordMapper(song) {
 export function songHTML(song, { tappable = true } = {}) {
   const map = chordMapper(song);
   const out = [];
+  const count = {}, picked = song.voicingAt || {}; // the nth time each chord appears, for per-spot shapes
   for (const sec of parseBody(song.body)) {
     out.push('<div class="sec">');
     if (sec.name) out.push(`<div class="sec-name">${esc(sec.name)}</div>`);
@@ -37,7 +38,12 @@ export function songHTML(song, { tappable = true } = {}) {
       for (const w of lay.words) {
         out.push(w.marker ? '<span class="wd marker">' : '<span class="wd">');
         for (const p of w.parts) {
-          const chord = p.chord ? (tappable ? `<button class="ch" data-chord="${esc(p.chord)}">${esc(p.chord)}</button>` : `<span class="ch">${esc(p.chord)}</span>`) : '';
+          let chord = '';
+          if (p.chord && tappable) {
+            const n = count[p.chord] = (count[p.chord] ?? -1) + 1;
+            const own = picked[p.chord + '|' + n] != null;
+            chord = `<button class="ch${own ? ' own' : ''}" data-chord="${esc(p.chord)}" data-n="${n}"${own ? ` aria-label="${esc(p.chord)}, shape picked for this spot"` : ''}>${esc(p.chord)}</button>`;
+          } else if (p.chord) chord = `<span class="ch">${esc(p.chord)}</span>`;
           out.push(`<span class="pt"><span class="slot">${chord}</span>${p.text ? `<span class="lyr">${esc(p.text)}</span>` : ''}</span>`);
         }
         out.push('</span>');

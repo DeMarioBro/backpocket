@@ -128,7 +128,7 @@ export async function render(root, [id], query) {
     cleanups.push(() => root.removeEventListener('click', onClick));
     async function onClick(e) {
       const ch = e.target.closest('.ch[data-chord]');
-      if (ch) { openChord(ch.dataset.chord); return; }
+      if (ch) { openChord(ch.dataset.chord, Number(ch.dataset.n) || 0); return; }
       const kb = e.target.closest('[data-key]');
       if (kb) { await saveContent({ key: kb.dataset.key }); drawHead(); return; }
       const tg = e.target.closest('[data-tagt]');
@@ -232,22 +232,36 @@ export async function render(root, [id], query) {
       });
     }
 
-    // Chord shapes sheet
-    function openChord(name) {
+    // Chord shapes sheet. A shape can be picked for one spot (the nth time this chord
+    // appears) or for every time it appears in the song. Picks are saved by fret
+    // pattern, so they survive changes to the order of shapes in voicings.json.
+    function openChord(name, n = 0) {
       const vs = voicingsFor(name);
-      let i = Math.min((song.voicings || {})[name] || 0, Math.max(0, vs.length - 1));
+      const fk = v => v.frets.join(',');
+      const slot = name + '|' + n, prefix = name + '|';
+      const find = v => {
+        if (v == null) return -1;
+        if (typeof v === 'number') return Math.min(v, vs.length - 1); // picks saved before 1.0.22
+        return vs.findIndex(x => fk(x) === v);
+      };
+      const everyIdx = () => Math.max(0, find((song.voicings || {})[name]));
+      const hereIdx = () => { const k = find((song.voicingAt || {})[slot]); return k >= 0 ? k : everyIdx(); };
+      const overrides = () => Object.keys(song.voicingAt || {}).filter(k => k.startsWith(prefix));
+      let i = Math.min(hereIdx(), Math.max(0, vs.length - 1));
       const cs = getComputedStyle(document.documentElement);
       const colors = { ink: cs.getPropertyValue('--label').trim(), grid: cs.getPropertyValue('--grid').trim(), dot: cs.getPropertyValue('--chord').trim(), muted: cs.getPropertyValue('--secondary').trim() };
       const s = sheet(`<div class="grabber"></div><div class="sheet-h"><h3>${esc(name)}</h3><button class="xbtn" data-close aria-label="Close">${icon.x}</button></div><div class="sheet-b chordsheet" id="cs"></div>`);
       const drawSheet = () => {
         const cont = s.el.querySelector('#cs');
         if (!vs.length) { cont.innerHTML = `<div class="empty" style="padding:24px">No shape for ${esc(name)} yet.</div>`; return; }
-        const saved = ((song.voicings || {})[name] || 0) === i;
+        const here = hereIdx() === i;
+        const every = everyIdx() === i && !overrides().some(k => find(song.voicingAt[k]) !== i);
         cont.innerHTML = `
           <div class="dia"><button class="round" data-v="-1" aria-label="Previous shape"${vs.length < 2 ? ' disabled' : ''}>‹</button>${diagramSVG(vs[i].frets, colors)}<button class="round" data-v="1" aria-label="Next shape"${vs.length < 2 ? ' disabled' : ''}>›</button></div>
           <div class="dots">${vs.map((_, k) => `<span class="${k === i ? 'on' : ''}"></span>`).join('')}</div>
           <div class="vlabel">${esc(vs[i].label || `Shape ${i + 1} of ${vs.length}`)}</div>
-          <button class="btn block ${saved ? 'secondary' : ''}" data-save ${saved ? 'disabled' : ''}>${saved ? '✓ Saved for This Song' : 'Use This Shape for This Song'}</button>
+          <button class="btn block ${here ? 'secondary' : ''}" data-here ${here ? 'disabled' : ''}>${here ? '✓ Used Here' : 'Use Here'}</button>
+          <button class="btn block secondary" data-every style="margin-top:8px" ${every ? 'disabled' : ''}>${every ? `✓ Every ${esc(name)} Uses This` : `Use for Every ${esc(name)} in This Song`}</button>
           ${song.capo ? `<div class="vlabel" style="margin-top:10px">The shape you play with capo ${song.capo}</div>` : ''}
           ${isStandardTuning(song.tuning) ? '' : `<div class="vlabel" style="margin-top:6px">Shown in standard tuning. This song uses ${esc(tuningLabel(song.tuning))}.</div>`}`;
       };
@@ -255,7 +269,16 @@ export async function render(root, [id], query) {
       s.el.addEventListener('click', async e => {
         const v = e.target.closest('[data-v]');
         if (v) { i = (i + Number(v.dataset.v) + vs.length) % vs.length; drawSheet(); return; }
-        if (e.target.closest('[data-save]')) { await save({ voicings: { ...(song.voicings || {}), [name]: i } }); drawSheet(); }
+        if (e.target.closest('[data-here]')) {
+          const at = { ...(song.voicingAt || {}) };
+          if (i === everyIdx()) delete at[slot]; else at[slot] = fk(vs[i]);
+          await save({ voicingAt: at }); drawBody(); drawSheet(); return;
+        }
+        if (e.target.closest('[data-every]')) {
+          const at = { ...(song.voicingAt || {}) };
+          for (const k of overrides()) delete at[k];
+          await save({ voicings: { ...(song.voicings || {}), [name]: fk(vs[i]) }, voicingAt: at }); drawBody(); drawSheet();
+        }
       });
     }
 

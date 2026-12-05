@@ -36,7 +36,7 @@ export function parseFile(text) {
 
 const t = s => (s ? Date.parse(s) || 0 : 0);
 const settingsTime = s => Math.max(t(s.settingsAt), t(s.updatedAt));
-const SETTINGS = ['transpose', 'capo', 'zoom', 'speed', 'voicings', 'favorite'];
+const SETTINGS = ['transpose', 'capo', 'zoom', 'speed', 'voicings', 'voicingAt', 'favorite'];
 
 // Work out what a merge would do, without changing anything.
 export function planMerge(local, incoming) {
