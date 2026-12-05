@@ -38,7 +38,7 @@ export async function render(root) {
       if (ui.tag === 'Favorites') return s.favorite;
       return (s.tags || []).includes(ui.tag);
     });
-    chips.innerHTML = ['All', 'Favorites', ...TAGS].map(t => `<button class="chip${ui.tag === t ? ' on' : ''}" data-tag="${t}" aria-pressed="${ui.tag === t}">${t === 'Favorites' ? icon.heartFill : ''}${t}</button>`).join('');
+    chips.innerHTML = ['All', 'Favorites', ...TAGS].map(t => `<button class="chip${ui.tag === t ? ' on' : ''}" data-tag="${t}" aria-pressed="${ui.tag === t}"${t === 'Favorites' ? ' aria-label="Favorites"' : ''}>${t === 'Favorites' ? icon.heartFill : t}</button>`).join('');
     if (!songs.length) {
       list.innerHTML = `<div class="empty"><h2>No songs yet</h2>Copy a song from the Ultimate Guitar website and paste it in, or write one of your own.<br><br>
         <a class="btn" href="#/paste">Paste a Song</a><br><br><a class="btn plain" href="#/new">Write a New Song</a></div>`;

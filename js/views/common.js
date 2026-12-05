@@ -4,7 +4,7 @@ import { parseBody, layoutLine } from '../chordpro.js';
 import { transposeChord, prefersFlats, chordsIn, transposeKey } from '../theory.js';
 
 // Review: freshly imported, still needs a look (chords, zoom, scroll speed). Remove it when the song is in shape.
-export const TAGS = ['Review', 'Cover', 'Original', 'Learning', 'Gig-ready'];
+export const TAGS = ['Learning', 'Gig-ready', 'Review', 'Cover', 'Original'];
 
 export function songMeta(s) {
   const who = s.artist || (s.tags?.includes('Original') ? 'Original' : '');
