@@ -163,7 +163,12 @@ a { color: inherit; text-decoration: none; }
 .playbar.trio .play { width: 48px; height: 48px; flex: none; }
 .playbar.trio .play svg { width: 22px; height: 22px; }
 .playbar .spd { flex: 1; height: 48px; font-size: 36px; font-weight: 400; line-height: 1; color: var(--label); border-radius: 14px; }
-.playbar .spd:active { background: var(--fill); }
+.playbar .spd { position: relative; background: none; }
+.playbar .spd::before { content: ''; position: absolute; left: 50%; top: 50%; width: 64px; height: 40px; transform: translate(-50%, -50%); border-radius: 12px; z-index: -1;
+  background: #E7E3DC; box-shadow: inset 0 1px 2px rgba(0,0,0,0.12), 0 1px 0 rgba(255,255,255,0.8); } /* soft debossed key */
+:root[data-theme="dark"] .playbar .spd::before { background: #2C2C2E; box-shadow: inset 0 1px 2px rgba(0,0,0,0.5), 0 1px 0 rgba(255,255,255,0.06); }
+.playbar .spd:active::before { box-shadow: inset 0 2px 4px rgba(0,0,0,0.18); }
+.playbar.trio { isolation: isolate; }
 .songmain .songscroll { bottom: calc(50px + var(--safe-bottom)); } /* lyrics stop above the docked bar */
 .songmain .songbody { padding-bottom: 60px; }
 .setpos { font-size: 12px; color: var(--secondary); white-space: nowrap; }

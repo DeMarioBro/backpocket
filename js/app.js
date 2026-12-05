@@ -2,7 +2,7 @@
 import * as db from './db.js';
 import { toast } from './ui.js';
 
-export const APP_VERSION = '1.0.16';
+export const APP_VERSION = '1.0.17';
 
 const routes = [
   [/^#\/songs$/, () => import('./views/library.js')],
@@ -63,18 +63,27 @@ async function route() {
 // Light / dark / follow the phone's setting.
 let themePref = 'auto';
 const mq = window.matchMedia('(prefers-color-scheme: dark)');
+// The colour behind the iPhone clock is fixed when the Home Screen app starts, so when light/dark
+// actually changes we restart the page (same screen) to repaint it. The status line is set from
+// the inline script in index.html before anything draws.
 export function applyTheme(pref) {
   if (pref) themePref = pref;
   const dark = themePref === 'dark' || (themePref === 'auto' && mq.matches);
+  const was = document.documentElement.dataset.theme;
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  // Swap in a fresh theme-color tag: iPhone Home Screen apps can ignore edits to the old one,
-  // which left a white bar behind the clock after switching to dark.
   document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.remove());
   const tc = document.createElement('meta'); tc.name = 'theme-color'; tc.content = dark ? '#050505' : '#FEFDFB';
   document.head.append(tc);
   try { localStorage.setItem('bp-theme', themePref); } catch (e) { /* private mode */ }
+  if (themeReady && was && was !== document.documentElement.dataset.theme && isHomeScreenApp() && !state.playing) {
+    setTimeout(() => location.reload(), 150);
+  }
 }
+let themeReady = false;
+const isHomeScreenApp = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 mq.addEventListener ? mq.addEventListener('change', () => applyTheme()) : mq.addListener(() => applyTheme());
+// Coming back to the app after changing the phone's appearance in Settings.
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && themeReady) applyTheme(); });
 
 // Stop iOS from zooming the whole page on pinch; the song view handles pinch itself.
 document.addEventListener('gesturestart', e => e.preventDefault());
@@ -82,6 +91,7 @@ document.addEventListener('dblclick', e => e.preventDefault(), { passive: false 
 
 async function start() {
   applyTheme(await db.getSetting('theme', 'auto'));
+  themeReady = true;
   db.requestPersistence();
   window.addEventListener('hashchange', route);
   if (!location.hash) history.replaceState(null, '', '#/songs');
