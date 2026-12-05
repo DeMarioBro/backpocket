@@ -81,7 +81,8 @@ export function tidy(cp) {
 }
 
 function importUGCore(raw) {
-  const text = raw.replace(/\r\n?/g, '\n').replace(/ /g, ' ');
+  const text = raw.replace(/\r\n?/g, '\n').replace(/ /g, ' ')
+    .replace(/\[\/?(ch|tab)\]/g, ''); // UG's raw markup, e.g. from the Back Pocket shortcut
   const song = { title: '', artist: '', capo: null, key: '', tuning: '', sections: [], skipped: [], warnings: [] };
 
   // Split UG page chrome (above the ``` fence) from the song body.
@@ -209,7 +210,7 @@ function findUnlabeled(sections) {
 }
 
 export function importText(raw) {
-  const text = String(raw || '');
+  const text = String(raw || '').replace(/\[\/?(ch|tab)\]/g, ''); // UG's raw markup
   let song;
   const lines = text.split('\n');
   const inlineChordLine = l => { const ms = [...l.matchAll(/\[([^\]]+)\]/g)]; return ms.length && ms.every(m => isChord(m[1].trim())) && /[a-z]/i.test(l.replace(/\[[^\]]*\]/g, '')); };

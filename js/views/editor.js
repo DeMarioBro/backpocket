@@ -15,6 +15,7 @@ export async function render(root, params) {
   const original = isNew ? db.newSong() : await db.get('songs', params[0]);
   if (!original) { go('#/songs', { replace: true }); return; }
   const draft = { title: original.title, artist: original.artist, key: original.key, tuning: original.tuning || 'Standard', tags: [...(original.tags || [])], body: original.body || '' };
+  let capo = original.capo || 0;
   const startJSON = JSON.stringify(draft);
   let mode = isNew || !draft.body.trim() ? 'text' : 'chords';
   let sel = null; // {li, ci}
@@ -63,6 +64,7 @@ export async function render(root, params) {
   function detailsHTML() {
     return `<div class="group-h">Details</div><div class="group">
         <div class="field"><label for="ke">Key</label><input id="ke" value="${esc(draft.key)}" placeholder="As written, e.g. G" autocomplete="off"></div>
+        <div class="field"><span class="k" style="flex:1">Capo</span><b id="capov" style="min-width:44px;text-align:center">${capo || 'None'}</b><span class="stepper"><button data-cap="-1" aria-label="Capo down">−</button><i></i><button data-cap="1" aria-label="Capo up">+</button></span></div>
         <div class="field"><label for="tu">Tuning</label><input id="tu" value="${esc(draft.tuning)}" autocomplete="off"></div>
         <div class="field" style="flex-wrap:wrap;gap:6px;padding:10px 16px"><span class="k" style="flex-basis:100%;font-size:17px">Tags</span>${TAGS.map(t => `<button class="chip small${draft.tags.includes(t) ? ' on' : ''}" data-tag="${t}">${t}</button>`).join('')}</div>
       </div>
@@ -182,6 +184,8 @@ export async function render(root, params) {
   on('click', async e => {
     const m = e.target.closest('[data-mode]');
     if (m && m.dataset.mode !== mode) { if (mode === 'text') fromText(); mode = m.dataset.mode; sel = null; draw(); return; }
+    const cp = e.target.closest('[data-cap]');
+    if (cp) { capo = Math.max(0, Math.min(11, capo + Number(cp.dataset.cap))); const v = root.querySelector('#capov'); if (v) v.textContent = capo || 'None'; return; }
     const tg = e.target.closest('[data-tag]');
     if (tg) { const t = tg.dataset.tag; draft.tags = draft.tags.includes(t) ? draft.tags.filter(x => x !== t) : TAGS.filter(x => x === t || draft.tags.includes(x)); tg.classList.toggle('on'); return; }
     if (e.target.closest('#undo')) {
@@ -303,7 +307,8 @@ export async function render(root, params) {
   async function finish() {
     if (mode === 'text') fromText();
     const song = { ...original, ...draft, title: draft.title.trim() || 'Untitled', artist: draft.artist.trim() };
-    const saved = await db.saveSong(song);
+    let saved = await db.saveSong(song);
+    if (capo !== (original.capo || 0)) saved = (await db.saveSettings(saved.id, { capo })) || saved;
     go(`#/song/${saved.id}`, { replace: true });
   }
 

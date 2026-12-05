@@ -1,7 +1,8 @@
 // Paste from Ultimate Guitar: paste, review what was read, fix flags, save.
 import * as db from '../db.js';
 import { go } from '../app.js';
-import { esc, icon, toast } from '../ui.js';
+import { esc, icon, toast, sheet } from '../ui.js';
+import { UG_SCRIPT } from '../ugshortcut.js';
 import { importText } from '../importer.js';
 import { parseKey, keyName } from '../theory.js';
 import { serializeBody } from '../chordpro.js';
@@ -20,6 +21,7 @@ export async function render(root) {
       <div class="scroll">
         <h1 class="largetitle">Paste</h1>
         <div class="subtitle">Open the song on the Ultimate Guitar website, copy everything from the first section to the last line, and paste it here. Text from anywhere else works too.</div>
+        <div style="padding:0 16px 12px"><button id="ughelp" style="color:var(--tint);font-size:15px">Can't copy? Send it from Safari with a shortcut ›</button></div>
         <div style="padding:0 16px"><textarea class="raw" id="txt" style="min-height:42vh" placeholder="Paste the song here" spellcheck="false" autocapitalize="off" autocorrect="off">${esc(pending)}</textarea></div>
         <div style="padding:14px 16px 0;display:flex;gap:10px">
           <button class="btn secondary" id="clip" style="flex:1">Paste from Clipboard</button>
@@ -31,12 +33,39 @@ export async function render(root) {
       try { const t = await navigator.clipboard.readText(); if (t) { pending = t; v.querySelector('#txt').value = t; } else toast('The clipboard is empty'); }
       catch (e) { toast('Tap and hold in the box, then choose Paste'); }
     });
+    v.querySelector('#ughelp').addEventListener('click', shortcutHelp);
     v.querySelector('#read').addEventListener('click', () => {
       if (!pending.trim()) { toast('Paste a song first'); return; }
       result = importText(pending);
       if (!result.sections.length) { toast('No song found in that text'); return; }
       result.names = result.sections.map(s => s.name);
       drawReview();
+    });
+  }
+
+  function shortcutHelp() {
+    const sh = sheet(`<div class="grabber"></div><div class="sheet-h"><h3>Ultimate Guitar Shortcut</h3><button class="xbtn" data-close aria-label="Close">${icon.x}</button></div>
+      <div class="sheet-b" style="font-size:15px;line-height:1.45">
+        <div class="group-h" style="padding-left:4px">Set up once</div>
+        <ol style="margin:0 0 12px;padding-left:22px">
+          <li>Tap <b>Copy Script</b> below.</li>
+          <li>Open the <b>Shortcuts</b> app and tap <b>+</b>. Name it <b>Send to Back Pocket</b>.</li>
+          <li>Tap the <b>ⓘ</b> (or the shortcut's name) and turn on <b>Show in Share Sheet</b>. Set it to receive <b>Safari web pages</b>.</li>
+          <li>Add the action <b>Run JavaScript on Web Page</b>. Select all of its sample script and paste over it.</li>
+          <li>Add the action <b>Copy to Clipboard</b>.</li>
+          <li>Optional: add <b>Show Notification</b> saying “Copied. Open Back Pocket.”</li>
+        </ol>
+        <button class="btn" id="copyscript" style="width:100%">Copy Script</button>
+        <div class="group-h" style="padding-left:4px;margin-top:18px">Each time</div>
+        <ol style="margin:0 0 12px;padding-left:22px">
+          <li>Open the song in <b>Safari</b>. From the UG app: Share › Copy Link, then paste it into Safari.</li>
+          <li>Tap Safari's Share button › <b>Send to Back Pocket</b>. The first time, allow it to run on ultimate-guitar.com.</li>
+          <li>Come back here and tap <b>Paste from Clipboard</b>, then <b>Read Song</b>.</li>
+        </ol>
+      </div>`);
+    sh.el.querySelector('#copyscript').addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(UG_SCRIPT); toast('Script copied'); }
+      catch (e) { toast('Could not copy. Try again.'); }
     });
   }
 
@@ -92,7 +121,7 @@ export async function render(root) {
       readFields();
       const song = db.newSong({
         title: result.title.trim() || 'Untitled', artist: result.artist.trim(), key: result.key, capo: result.capo,
-        tuning: result.tuning.trim() || 'Standard', body: bodyWithNames(), tags: result.artist.trim() ? ['Cover'] : []
+        tuning: result.tuning.trim() || 'Standard', body: bodyWithNames(), tags: result.artist.trim() ? ['Unchecked', 'Cover'] : ['Unchecked']
       });
       await db.saveSong(song);
       pending = '';

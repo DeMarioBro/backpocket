@@ -42,7 +42,7 @@ export async function render(root, [id], query) {
           <div class="songscroll" id="sc"><div id="pad"></div><div class="songbody songtext${landscape && !withSidebar ? ' cols2' : ''}" id="body"></div></div>
           <header class="songhead" id="head"></header>
           <div class="topstrip"></div>
-          <div class="playbar" id="bar"></div>
+          <div class="playbar mini" id="bar"></div>
           <div class="hud" id="hud"></div>
         </div></main>
       </div>`;
@@ -53,7 +53,7 @@ export async function render(root, [id], query) {
     const applyZoom = () => { body.style.setProperty('--fs', fontPx().toFixed(1) + 'px'); };
     const drawBody = () => { body.innerHTML = songHTML(song); applyZoom(); };
 
-    function headHTML(s = song, peek = false) {
+    function headHTML(s = song, peek = false, peekIdx = setIdx) {
       const details = detailsOpen && !peek;
       const t = s.transpose || 0, capo = s.capo || 0;
       const shapeKey = s.key ? transposeKey(s.key, t) : '';
@@ -69,19 +69,20 @@ export async function render(root, [id], query) {
           ${landscape ? `<button class="nb" id="sbtoggle" aria-label="${withSidebar ? 'Hide song list' : 'Show song list'}">${icon.sidebar}</button>` : `<a class="nb" href="${esc(backHref)}">${icon.back}<span style="max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(backLabel)}</span></a>`}
           <span class="spacer"></span>
           ${landscape ? `<span class="lbl" style="font-size:15px;color:var(--secondary);margin-right:6px">Transpose <b style="color:var(--label)">${t > 0 ? '+' + t : t}</b></span><span class="stepper" style="margin-right:6px"><button data-act="tdown" aria-label="Transpose down">−</button><i></i><button data-act="tup" aria-label="Transpose up">+</button></span>` : ''}
+          ${set ? `<span class="setpos" style="margin-right:4px">${(peek ? peekIdx : setIdx) + 1} of ${setIds.length}</span>` : ''}
+          <a class="nb" href="#/stage/${esc(s.id)}${set ? `?set=${esc(set.id)}&i=${peek ? peekIdx : setIdx}` : ''}" aria-label="Stage mode">${icon.stage}</a>
           <button class="nb heart${s.favorite ? ' on' : ''}" data-act="fav" aria-pressed="${!!s.favorite}" aria-label="${s.favorite ? 'Remove from favorites' : 'Add to favorites'}">${icon.heart}</button>
           <a class="nb" href="#/edit/${esc(s.id)}">Edit</a>
         </div>
         <div class="info">
           <h1>${esc(s.title || 'Untitled')}</h1>
           ${s.artist ? `<div class="artist">${esc(s.artist)}</div>` : ''}
-          <div class="chiprow">${chips.map(c => `<button class="pillinfo" data-act="details" aria-label="${esc(c)}, show details">${esc(c)}</button>`).join('')}${capo ? '' : `<button class="pillinfo" data-act="capoon">Add capo</button>`}
+          <div class="chiprow">${chips.map(c => `<button class="pillinfo" data-act="details" aria-label="${esc(c)}, show details">${esc(c)}</button>`).join('')}
             <button class="chip small${details ? ' on' : ''}" data-act="details" aria-expanded="${details}">Details ${details ? '▴' : '▾'}</button></div>
           ${landscape ? '' : `<div class="controls"><span class="lbl">Transpose <b>${t > 0 ? '+' + t : t}</b>${t ? ` <button data-act="treset" style="color:var(--tint);font-size:15px;margin-left:6px">Reset</button>` : ''}</span>
             <span class="stepper"><button data-act="tdown" aria-label="Transpose down">−</button><i></i><button data-act="tup" aria-label="Transpose up">+</button></span></div>`}
           ${details ? `<div class="details">
             <div class="drow"><span class="k">Key (as written)</span>${s.key ? `<input id="keyin" value="${esc(s.key)}" aria-label="Key" autocomplete="off">` : (sugg.length ? sugg.map(k => `<button class="chip small tint" data-key="${esc(k)}">${esc(k)}</button>`).join('') + `<input id="keyin" placeholder="Set" aria-label="Key" style="width:56px">` : `<input id="keyin" placeholder="Not set" aria-label="Key">`)}</div>
-            <div class="drow"><span class="k">Capo</span><b style="min-width:24px;text-align:center">${capo || 'None'}</b><span class="stepper"><button data-act="cdown" aria-label="Capo down">−</button><i></i><button data-act="cup" aria-label="Capo up">+</button></span></div>
             <div class="drow"><span class="k">Tuning</span><button data-act="tuning" style="color:var(--tint);font-size:15px">${esc(tuningLabel(s.tuning))} ›</button></div>
             <div class="drow" style="flex-wrap:wrap;padding:8px 0;gap:6px"><span class="k" style="flex-basis:100%">Tags</span>${TAGS.map(tg => `<button class="chip small${(s.tags || []).includes(tg) ? ' on' : ''}" data-tagt="${tg}">${tg}</button>`).join('')}</div>
           </div>` : ''}
@@ -108,10 +109,7 @@ export async function render(root, [id], query) {
 
     function barHTML(s = song, idx = setIdx, playing = false) {
       return `
-        <button class="play" data-act="play" aria-label="${playing ? 'Pause auto-scroll' : 'Start auto-scroll'}">${playing ? icon.pause : icon.play}</button>
-        <div class="speed"><button data-act="slower" aria-label="Slower">−</button><div class="val"><b>${s.speed || 100}%</b><small>Scroll speed</small></div><button data-act="faster" aria-label="Faster">+</button></div>
-        ${set ? `<span class="setpos">${idx + 1} of ${setIds.length}</span>` : ''}
-        <a class="nb" href="#/stage/${esc(s.id)}${set ? `?set=${esc(set.id)}&i=${idx}` : ''}" aria-label="Stage mode">${icon.stage}</a>`;
+        <button class="play" data-act="play" aria-label="${playing ? 'Pause auto-scroll' : 'Start auto-scroll'}, speed ${s.speed || 100}%">${playing ? icon.pause : icon.play}</button>`;
     }
     function drawBar() { bar.innerHTML = barHTML(song, setIdx, !!(scroller && scroller.playing)); }
 
@@ -128,6 +126,7 @@ export async function render(root, [id], query) {
     root.addEventListener('click', onClick);
     cleanups.push(() => root.removeEventListener('click', onClick));
     async function onClick(e) {
+      if (Date.now() - swallow < 600) { swallow = 0; return; }
       const ch = e.target.closest('.ch[data-chord]');
       if (ch) { openChord(ch.dataset.chord); return; }
       const kb = e.target.closest('[data-key]');
@@ -151,7 +150,7 @@ export async function render(root, [id], query) {
         case 'details': detailsOpen = !detailsOpen; drawHead(); break;
         case 'capoon': detailsOpen = true; await save({ capo: 1 }); drawHead(); break;
         case 'tuning': openTuning(); break;
-        case 'play': scroller.toggle(); break;
+        case 'play': scroller.toggle(); showHud(`${scroller.playing ? 'Playing' : 'Paused'} · ${song.speed || 100}%`); break;
         case 'slower': setSpeed((song.speed || 100) - step); break;
         case 'faster': setSpeed((song.speed || 100) + step); break;
       }
@@ -173,16 +172,20 @@ export async function render(root, [id], query) {
       set: z => { song.zoom = z; applyZoom(); showHud(`Text size ${Math.round(z * 100)}%`); },
       onEnd: z => save({ zoom: z })
     }));
-    // Tap near the top of the screen to scroll faster, near the bottom for slower (like stage mode).
-    let tap = null;
+    // Tap the right edge of the lyrics to change speed: upper half faster, lower half slower.
+    // Lyrics rarely reach that edge, and inside it the tap always means speed, even on a chord.
+    let tap = null, swallow = 0;
+    const inStrip = x => { const r = sc.getBoundingClientRect(); return x > r.right - Math.max(64, r.width * 0.2); };
     const onDown = e => { tap = { x: e.clientX, y: e.clientY, t: Date.now() }; };
     const onUp = e => {
       if (!tap) return;
       const moved = Math.hypot(e.clientX - tap.x, e.clientY - tap.y), quick = Date.now() - tap.t < 350; tap = null;
-      if (moved > 10 || !quick || e.target.closest('.ch, button, a, input')) return;
-      const h = bar.getBoundingClientRect().top || window.innerHeight; // the visible lyrics end at the play bar
-      if (e.clientY < h * 0.28) { setSpeed((song.speed || 100) + step); showHud(`Faster · ${song.speed}%`); }
-      else if (e.clientY > h * 0.72) { setSpeed((song.speed || 100) - step); showHud(`Slower · ${song.speed}%`); }
+      if (moved > 10 || !quick || !inStrip(e.clientX) || e.target.closest('button, a, input')) return;
+      swallow = Date.now();
+      const top = Math.max(sc.getBoundingClientRect().top, head.getBoundingClientRect().bottom);
+      const bottom = bar.getBoundingClientRect().top || window.innerHeight;
+      if (e.clientY < (top + bottom) / 2) { setSpeed((song.speed || 100) + step); showHud(`Faster · ${song.speed}%`); }
+      else { setSpeed((song.speed || 100) - step); showHud(`Slower · ${song.speed}%`); }
     };
     sc.addEventListener('pointerdown', onDown); sc.addEventListener('pointerup', onUp);
     cleanups.push(() => { sc.removeEventListener('pointerdown', onDown); sc.removeEventListener('pointerup', onUp); });
@@ -197,7 +200,7 @@ export async function render(root, [id], query) {
         el.className = 'peek'; el.setAttribute('aria-hidden', 'true');
         el.style.left = (dir * 100) + '%';
         el.innerHTML = `<div class="songscroll"><div class="pk-pad"></div><div class="songbody songtext${landscape && !withSidebar ? ' cols2' : ''}" style="--fs:${(BASE_PX * (s2.zoom || 1)).toFixed(1)}px">${songHTML(s2)}</div></div>
-          <header class="songhead">${headHTML(s2, true)}</header><div class="topstrip"></div><div class="playbar">${barHTML(s2, ni)}</div>`;
+          <header class="songhead">${headHTML(s2, true, ni)}</header><div class="topstrip"></div><div class="playbar mini">${barHTML(s2, ni)}</div>`;
         slider.append(el);
         requestAnimationFrame(() => { el.querySelector('.pk-pad').style.height = (el.querySelector('.songhead').offsetHeight + 16) + 'px'; });
       };

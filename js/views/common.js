@@ -3,7 +3,8 @@ import { esc, icon } from '../ui.js';
 import { parseBody, layoutLine } from '../chordpro.js';
 import { transposeChord, prefersFlats, chordsIn, transposeKey } from '../theory.js';
 
-export const TAGS = ['Cover', 'Original', 'Learning', 'Gig-ready'];
+// Unchecked: freshly imported, still needs a look (chords, zoom, scroll speed). Remove it when the song is in shape.
+export const TAGS = ['Unchecked', 'Cover', 'Original', 'Learning', 'Gig-ready'];
 
 export function songMeta(s) {
   const who = s.artist || (s.tags?.includes('Original') ? 'Original' : '');

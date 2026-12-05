@@ -21,14 +21,14 @@ export async function render(root, [id], query) {
 
   root.innerHTML = `
     <div class="stage"><div class="slider" id="slider">
-      <div class="songscroll" id="sc"><div class="songbody songtext" id="body"></div></div>
-      <div class="stinfo">${info(song, setIdx)}</div></div>
+      <div class="songscroll" id="sc"><div class="songbody songtext" id="body"></div></div></div>
       <a class="stx" href="${esc(exitHref)}" aria-label="Exit stage mode">${icon.x}</a>
       <div class="bighud" id="hud"></div>
     </div>`;
   const sc = root.querySelector('#sc'), body = root.querySelector('#body'), hud = root.querySelector('#hud');
   const fontPx = () => BASE_PX * (song.zoom || 1);
-  body.innerHTML = songHTML(song, { tappable: false });
+  // The title, capo and tuning line sits at the top of the song and scrolls away with it.
+  body.innerHTML = `<div class="stinfo">${info(song, setIdx)}</div>` + songHTML(song, { tappable: false });
   body.style.setProperty('--fs', fontPx() + 'px');
 
   let hudT;
@@ -68,7 +68,7 @@ export async function render(root, [id], query) {
     const s2 = await db.get('songs', setIds[ni]); if (!s2) return;
     const el = document.createElement('div');
     el.className = 'peek'; el.setAttribute('aria-hidden', 'true'); el.style.left = (dir * 100) + '%';
-    el.innerHTML = `<div class="songscroll"><div class="songbody songtext" style="--fs:${(BASE_PX * (s2.zoom || 1)).toFixed(1)}px">${songHTML(s2, { tappable: false })}</div></div><div class="stinfo">${info(s2, ni)}</div>`;
+    el.innerHTML = `<div class="songscroll"><div class="songbody songtext" style="--fs:${(BASE_PX * (s2.zoom || 1)).toFixed(1)}px"><div class="stinfo">${info(s2, ni)}</div>${songHTML(s2, { tappable: false })}</div></div>`;
     slider.append(el);
   };
   if (set) { peek(1); peek(-1); }
