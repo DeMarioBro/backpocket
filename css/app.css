@@ -100,7 +100,7 @@ a { color: inherit; text-decoration: none; }
 /* Song text */
 .songtext { font-family: var(--mono); font-size: var(--fs, 17px); }
 .sec { margin-bottom: 1.3em; break-inside: avoid; }
-.sec + .sec { margin-top: 1.8em; }
+.sec + .sec { margin-top: 3.65em; } /* with the 1.3em below the previous section: ~5em above each heading */
 .sec-name { font-family: var(--sans); font-size: max(13px, 0.82em); font-weight: 700; color: var(--sechead); margin-bottom: 0.55em; letter-spacing: 0.06em; text-transform: uppercase; }
 .ln { display: flex; flex-wrap: wrap; align-items: flex-end; row-gap: 0.35em; padding-left: 1em; margin-bottom: 0.6em; }
 .ln.chords-only { column-gap: 0.55em; }
@@ -123,7 +123,7 @@ a { color: inherit; text-decoration: none; }
 .slider { position: absolute; inset: 0; will-change: transform; }
 .peek { position: absolute; top: 0; bottom: 0; width: 100%; pointer-events: none; background: var(--bg); }
 .peek .songscroll { overflow: hidden; }
-.stage .peek { background: #000; }
+.stage .peek { background: var(--bg); }
 .songscroll { position: absolute; inset: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; }
 .songscroll::-webkit-scrollbar { display: none; }
 .songbody { padding: 0 max(20px, var(--safe-right)) calc(140px + var(--safe-bottom)) max(20px, var(--safe-left)); }
@@ -205,16 +205,16 @@ a { color: inherit; text-decoration: none; }
 .vlabel { text-align: center; font-size: 13px; color: var(--secondary); min-height: 18px; margin-bottom: 8px; }
 
 /* Stage mode */
-.stage { position: absolute; inset: 0; overflow: hidden; background: #000; color: #fff; --sechead: #D1D1D6; --chord: #7AB6FF; --pill: rgba(100,168,255,0.16); --secondary: #98989F; }
+.stage { position: absolute; inset: 0; overflow: hidden; background: var(--bg); color: var(--label); } /* follows light/dark like the rest of the app */
 .stage .songscroll { touch-action: pan-y; }
 .stage .songbody { padding-top: calc(var(--safe-top) + 22px); }
 .stage .songbody .stinfo { position: static; margin: 0 0 22px; padding-right: 56px; font-family: var(--sans); }
-.stage .stinfo .sttitle { display: block; font-size: 22.5px; font-weight: 700; line-height: 1.2; color: #fff; margin-bottom: 4px; } /* 75% of the song view title */
-.stage .stx { position: absolute; top: calc(var(--safe-top) + 10px); right: max(14px, var(--safe-right)); z-index: 10; width: 44px; height: 44px; border-radius: 50%; background: rgba(120,120,128,0.36); color: #fff; display: flex; align-items: center; justify-content: center; -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
-.stage .stinfo { position: absolute; top: calc(var(--safe-top) + 22px); left: max(22px, var(--safe-left)); z-index: 10; font-size: 15px; font-weight: 600; color: #98989F; }
+.stage .stinfo .sttitle { display: block; font-size: 22.5px; font-weight: 700; line-height: 1.2; color: var(--label); margin-bottom: 4px; } /* 75% of the song view title */
+.stage .stx { position: absolute; top: calc(var(--safe-top) + 10px); right: max(14px, var(--safe-right)); z-index: 10; width: 44px; height: 44px; border-radius: 50%; background: rgba(120,120,128,0.2); color: var(--label); display: flex; align-items: center; justify-content: center; -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
+.stage .stinfo { position: absolute; top: calc(var(--safe-top) + 22px); left: max(22px, var(--safe-left)); z-index: 10; font-size: 15px; font-weight: 600; color: var(--secondary); }
 .stage .zones { position: absolute; inset: 0; z-index: 8; display: grid; grid-template-rows: 22% 1fr 22%; }
 .stage .zones button { width: 100%; height: 100%; }
-.stage .bighud { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 9; width: 150px; padding: 18px 0 16px; border-radius: 20px; background: rgba(44,44,46,0.86); -webkit-backdrop-filter: blur(30px); backdrop-filter: blur(30px); display: flex; flex-direction: column; align-items: center; gap: 4px; opacity: 0; transition: opacity 0.2s; pointer-events: none; }
+.stage .bighud { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 9; width: 150px; padding: 18px 0 16px; border-radius: 20px; background: rgba(44,44,46,0.86); color: #fff; -webkit-backdrop-filter: blur(30px); backdrop-filter: blur(30px); display: flex; flex-direction: column; align-items: center; gap: 4px; opacity: 0; transition: opacity 0.2s; pointer-events: none; }
 .stage .bighud.show { opacity: 1; }
 .stage .bighud b { font-size: 28px; font-variant-numeric: tabular-nums; }
 .stage .bighud small { font-size: 13px; color: #98989F; }

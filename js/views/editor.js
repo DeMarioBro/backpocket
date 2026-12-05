@@ -67,8 +67,11 @@ export async function render(root, params) {
         <div class="field"><span class="k" style="flex:1">Capo</span><b id="capov" style="min-width:44px;text-align:center">${capo || 'None'}</b><span class="stepper"><button data-cap="-1" aria-label="Capo down">−</button><i></i><button data-cap="1" aria-label="Capo up">+</button></span></div>
         <div class="field"><label for="tu">Tuning</label><input id="tu" value="${esc(draft.tuning)}" autocomplete="off"></div>
         <div class="field" style="flex-wrap:wrap;gap:6px;padding:10px 16px"><span class="k" style="flex-basis:100%;font-size:17px">Tags</span>${TAGS.map(t => `<button class="chip small${draft.tags.includes(t) ? ' on' : ''}" data-tag="${t}">${t}</button>`).join('')}</div>
-      </div>
-      ${isNew ? '' : `<div class="group" style="margin-top:22px"><button class="row" id="hist"><span class="body"><span class="grow t">Version History</span>${icon.chev}</span></button></div>
+      </div>`;
+  }
+  // Version history and delete stay at the very bottom.
+  function bottomHTML() {
+    return `${isNew ? '' : `<div class="group" style="margin-top:22px"><button class="row" id="hist"><span class="body"><span class="grow t">Version History</span>${icon.chev}</span></button></div>
       <div class="group" style="margin-top:22px;margin-bottom:30px"><button class="row" id="delsong"><span class="body"><span class="grow t" style="color:var(--danger)">Delete Song</span></span></button></div>`}`;
   }
 
@@ -116,12 +119,12 @@ export async function render(root, params) {
     root.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
     root.querySelector('#undo').disabled = !undo.length;
     if (mode === 'text') {
-      sc.innerHTML = `${metaHTML()}<div style="padding:16px 16px 8px;font-size:13px;color:var(--secondary);line-height:1.4">Type or paste lyrics. Chords above the lyrics are converted automatically when you switch to <b>Chords</b>. Put chords in brackets like [G] to place them inline.</div>
-        <div style="padding:0 16px"><textarea class="raw" id="raw" spellcheck="false" autocapitalize="sentences" placeholder="{comment: Verse 1}&#10;[G]First line of the [D]song">${esc(draft.body)}</textarea></div>${detailsHTML()}`;
+      sc.innerHTML = `${metaHTML()}${detailsHTML()}<div style="padding:16px 16px 8px;font-size:13px;color:var(--secondary);line-height:1.4">Type or paste lyrics. Chords above the lyrics are converted automatically when you switch to <b>Chords</b>. Put chords in brackets like [G] to place them inline.</div>
+        <div style="padding:0 16px"><textarea class="raw" id="raw" spellcheck="false" autocapitalize="sentences" placeholder="{comment: Verse 1}&#10;[G]First line of the [D]song">${esc(draft.body)}</textarea></div>${bottomHTML()}`;
       bar.innerHTML = '';
     } else {
-      sc.innerHTML = `${metaHTML()}<div class="edlines" style="padding:8px 20px 20px;--fs:${(17 * (original.zoom || 1)).toFixed(1)}px">${linesHTML()}</div>
-        <div style="padding:0 20px 6px;font-size:13px;color:var(--secondary);line-height:1.4">Tap a letter to add a chord. Tap a chord to select it, then drag it, nudge it, or pick a new one below.</div>${detailsHTML()}`;
+      sc.innerHTML = `${metaHTML()}${detailsHTML()}<div class="edlines" style="padding:8px 20px 20px;--fs:${(17 * (original.zoom || 1)).toFixed(1)}px">${linesHTML()}</div>
+        <div style="padding:0 20px 6px;font-size:13px;color:var(--secondary);line-height:1.4">Tap a letter to add a chord. Tap a chord to select it, then drag it, nudge it, or pick a new one below.</div>${bottomHTML()}`;
       drawBar();
     }
   }

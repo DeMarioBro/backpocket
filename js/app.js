@@ -2,7 +2,7 @@
 import * as db from './db.js';
 import { toast } from './ui.js';
 
-export const APP_VERSION = '1.0.6';
+export const APP_VERSION = '1.0.7';
 
 const routes = [
   [/^#\/songs$/, () => import('./views/library.js')],
@@ -67,7 +67,8 @@ export function applyTheme(pref) {
   if (pref) themePref = pref;
   const dark = themePref === 'dark' || (themePref === 'auto' && mq.matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.setAttribute('content', dark ? '#000000' : '#FEFDFB'));
+  document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.setAttribute('content', dark ? '#050505' : '#FEFDFB'));
+  try { localStorage.setItem('bp-theme', themePref); } catch (e) { /* private mode */ }
 }
 mq.addEventListener ? mq.addEventListener('change', () => applyTheme()) : mq.addListener(() => applyTheme());
 

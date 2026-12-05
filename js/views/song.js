@@ -185,7 +185,7 @@ export async function render(root, [id], query) {
       const top = Math.max(sc.getBoundingClientRect().top, head.getBoundingClientRect().bottom);
       const bottom = bar.getBoundingClientRect().top || window.innerHeight;
       const third = (bottom - top) / 3;
-      if (e.clientY < top + third) { setSpeed((song.speed || 100) + step); showHud(`Faster · ${song.speed}%`); }
+      if (e.clientY < top + third) { setSpeed((song.speed || 100) + step); if (!scroller.playing) scroller.toggle(); showHud(`Faster · ${song.speed}%`); } // also resumes if paused
       else if (e.clientY > bottom - third) { setSpeed((song.speed || 100) - step); showHud(`Slower · ${song.speed}%`); }
       else { scroller.toggle(); showHud(`${scroller.playing ? 'Playing' : 'Paused'} · ${song.speed || 100}%`); }
     };

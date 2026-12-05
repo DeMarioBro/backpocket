@@ -50,6 +50,7 @@ export async function render(root, [id], query) {
     const zone = y < h * 0.22 ? 'faster' : y > h * 0.78 ? 'slower' : 'play';
     if (zone === 'play') { scroller.toggle(); showHud(scroller.playing ? icon.play.replace('width="18" height="18"', 'width="28" height="28"') : icon.pause.replace('width="18" height="18"', 'width="28" height="28"'), scroller.playing ? 'Playing' : 'Paused', `${song.speed || 100}%`); return; }
     song.speed = clampSpeed((song.speed || 100) + (zone === 'faster' ? step : -step));
+    if (zone === 'faster' && !scroller.playing) scroller.toggle(); // speeding up a paused song starts it
     showHud(zone === 'faster' ? icon.up : icon.down, `${song.speed}%`, 'Scroll speed');
     song = (await db.saveSettings(song.id, { speed: song.speed })) || song;
   };
