@@ -78,9 +78,8 @@ export async function render(root, [id], query) {
           <h1>${esc(s.title || 'Untitled')}</h1>
           ${s.artist ? `<div class="artist">${esc(s.artist)}</div>` : ''}
           <div class="chiprow">${chips.map(c => `<button class="pillinfo" data-act="details" aria-label="${esc(c)}, show details">${esc(c)}</button>`).join('')}
-            <button class="chip small${details ? ' on' : ''}" data-act="details" aria-expanded="${details}">Details ${details ? '▴' : '▾'}</button></div>
-          ${landscape ? '' : `<div class="controls"><span class="lbl">Transpose <b>${t > 0 ? '+' + t : t}</b>${t ? ` <button data-act="treset" style="color:var(--tint);font-size:15px;margin-left:6px">Reset</button>` : ''}</span>
-            <span class="stepper"><button data-act="tdown" aria-label="Transpose down">−</button><i></i><button data-act="tup" aria-label="Transpose up">+</button></span></div>`}
+            <button class="chip small${details ? ' on' : ''}" data-act="details" aria-expanded="${details}">Details ${details ? '▴' : '▾'}</button>
+            ${landscape ? '' : `<span class="tgroup">${t ? `<button class="tval" data-act="treset" aria-label="Transposed ${t > 0 ? '+' + t : t}. Tap to reset">Tr <b>${t > 0 ? '+' + t : t}</b></button>` : `<b class="tval" aria-label="Not transposed">0</b>`}<span class="stepper"><button data-act="tdown" aria-label="Transpose down">−</button><i></i><button data-act="tup" aria-label="Transpose up">+</button></span></span>`}</div>
           ${details ? `<div class="details">
             <div class="drow"><span class="k">Key (as written)</span>${s.key ? `<input id="keyin" value="${esc(s.key)}" aria-label="Key" autocomplete="off">` : (sugg.length ? sugg.map(k => `<button class="chip small tint" data-key="${esc(k)}">${esc(k)}</button>`).join('') + `<input id="keyin" placeholder="Set" aria-label="Key" style="width:56px">` : `<input id="keyin" placeholder="Not set" aria-label="Key">`)}</div>
             <div class="drow"><span class="k">Tuning</span><button data-act="tuning" style="color:var(--tint);font-size:15px">${esc(tuningLabel(s.tuning))} ›</button></div>

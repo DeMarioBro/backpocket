@@ -71,6 +71,7 @@ a { color: inherit; text-decoration: none; }
 .chev { flex: none; color: #C4C4C7; }
 .group-h { padding: 22px 32px 6px; font-size: 13px; color: var(--secondary); text-transform: uppercase; }
 .group { margin: 0 16px; border-radius: 12px; background: var(--card); overflow: hidden; }
+:root[data-theme="light"] .group { background: #F3F1EC; --fill: #FFFEFD; } /* soft panel behind grouped rows, like dark mode */
 .group .row { min-height: 46px; }
 .group .row .body { padding-top: 8px; padding-bottom: 8px; }
 .group-f { padding: 8px 32px 0; font-size: 13px; color: var(--secondary); line-height: 1.4; }
@@ -136,6 +137,9 @@ a { color: inherit; text-decoration: none; }
 .songhead .chiprow { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; align-items: center; }
 .songhead .pillinfo { padding: 5px 10px; border-radius: 999px; background: var(--fill); font-size: 13px; font-weight: 500; color: var(--label); }
 .songbody { will-change: transform; }
+.songhead .tgroup { margin-left: auto; display: flex; align-items: center; gap: 8px; } /* transpose rides on the chip row, pushed right */
+.songhead .tval { font-size: 15px; color: var(--secondary); font-variant-numeric: tabular-nums; }
+.songhead .tval b, .songhead b.tval { color: var(--label); font-weight: 600; }
 .songhead .controls { display: flex; align-items: center; justify-content: flex-end; margin-top: 12px; gap: 12px; } /* Transpose label sits right beside its − + buttons */
 .songhead .controls .lbl { font-size: 15px; color: var(--secondary); }
 .songhead .controls .lbl b { color: var(--label); font-weight: 600; }
