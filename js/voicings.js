@@ -1,7 +1,7 @@
 // Back Pocket — guitar chord shapes (standard tuning).
 // Frets are listed low E to high E; 'x' = muted, 0 = open.
 
-import { noteIndex, parseChord, noteName } from './theory.js';
+import { noteIndex, parseChord, noteName, parseTuning, tuningString } from './theory.js';
 
 // Jeff's own shapes come first, labeled "Your voicing".
 // voicings.json (next to index.html) is the source of truth; this copy is only a
@@ -18,15 +18,20 @@ export function fromLibrary(data) {
   const out = {};
   for (const v of (data && data.voicings) || []) {
     if (!v || !v.name || !Array.isArray(v.frets) || v.frets.length !== 6) continue;
-    for (const n of new Set([v.name, ...(v.aliases || [])])) (out[n] = out[n] || []).push({ frets: v.frets, label: v.label || '' });
+    // A shape can belong to one tuning (e.g. Balance, high E down to D). It only shows for songs in that tuning.
+    const tuning = v.tuning ? tuningKey(v.tuning) : '';
+    for (const n of new Set([v.name, ...(v.aliases || [])])) (out[n] = out[n] || []).push({ frets: v.frets, label: v.label || '', tuning });
   }
   return out;
 }
 
+// Tunings compare as a plain "E A D G B D" string; Standard is ''.
+export function tuningKey(t) { const n = parseTuning(t); const k = n ? tuningString(n) : ''; return k === 'Standard' || k === 'E A D G B E' ? '' : k; }
+
 let YOURS = BUILTIN;
 try {
   const res = await fetch(new URL('../voicings.json', import.meta.url), { cache: 'no-cache' });
-  if (res.ok) { const data = await res.json(); const lib = fromLibrary(data); if (Object.keys(lib).length) { YOURS = lib; PRIMARY = [...new Set((data.voicings || []).map(v => v && v.name).filter(Boolean))]; } }
+  if (res.ok) { const data = await res.json(); const lib = fromLibrary(data); if (Object.keys(lib).length) { YOURS = lib; PRIMARY = (data.voicings || []).filter(v => v && v.name).map(v => ({ name: v.name, tuning: v.tuning ? tuningKey(v.tuning) : '' })); } }
 } catch (e) { /* offline with nothing cached: keep the built-in copy */ }
 
 // Common open and first-position shapes.
@@ -103,17 +108,23 @@ export function chordLibrary() { return LIB || 'jeff'; }
 export function hasChordLibraryChoice() { return !!LIB; }
 export function setChordLibrary(v) { LIB = v === 'builtin' ? 'builtin' : 'jeff'; try { localStorage.setItem('bp-chordlib', LIB); } catch (e) { /* private mode */ } }
 const mine = () => (chordLibrary() === 'jeff' ? YOURS : {});
-export function libraryNames() { return chordLibrary() === 'jeff' ? (PRIMARY || Object.keys(YOURS)) : []; }
+export function libraryNames(tuning = '') {
+  if (chordLibrary() !== 'jeff') return [];
+  const tk = tuningKey(tuning);
+  if (!PRIMARY) return Object.keys(YOURS);
+  return [...new Set(PRIMARY.filter(v => !v.tuning || v.tuning === tk).map(v => v.name))];
+}
 
 // All shapes for a chord name, best first. Each: {frets:[6], label}
-export function voicingsFor(name) {
+export function voicingsFor(name, { tuning = '' } = {}) {
+  const tk = tuningKey(tuning);
   name = String(name).replace(/\*/g, '');
   const c = parseChord(name);
   if (!c) return [];
   const rootIdx = noteIndex(c.root);
   let q = normQuality(c.quality);
   const results = [], seen = new Set();
-  const push = (frets, label) => { const k = key(frets); if (seen.has(k)) return; seen.add(k); results.push({ frets, label }); };
+  const push = (frets, label, tuned = false) => { const k = key(frets); if (seen.has(k)) return; seen.add(k); results.push(tuned ? { frets, label, tuned } : { frets, label }); };
   const names = n => {
     // Look a chord up under both spellings (A# / Bb).
     const p = parseChord(n); if (!p) return [n];
@@ -124,14 +135,16 @@ export function voicingsFor(name) {
     return [...all];
   };
   const lib = mine();
-  for (const n of names(name)) (lib[n] || []).forEach(s => push(toArr(s.frets || s), 'Your voicing' + (s.label ? ' · ' + s.label : '')));
+  // Shapes made for this song's tuning first, then Jeff's everyday shapes.
+  for (const n of names(name)) (lib[n] || []).filter(s => s.tuning && s.tuning === tk).forEach(s => push(toArr(s.frets), 'Your voicing · for this tuning' + (s.label ? ' · ' + s.label : ''), true));
+  for (const n of names(name)) (lib[n] || []).filter(s => !s.tuning).forEach(s => push(toArr(s.frets || s), 'Your voicing' + (s.label ? ' · ' + s.label : '')));
   const qualities = [c.quality, q];
   for (const n of names(name)) (OPEN[n] || []).forEach(s => push(toArr(s), ''));
   if (c.bass) {
     // Slash chord with no stored shape: show the main chord and say which bass note to add.
     const baseName = c.root + c.quality;
     const before = results.length;
-    voicingsFor(baseName).forEach(v => push(v.frets, (v.label ? v.label + ' · ' : '') + 'add ' + c.bass + ' in the bass'));
+    voicingsFor(baseName, { tuning }).forEach(v => push(v.frets, (v.label ? v.label + ' · ' : '') + 'add ' + c.bass + ' in the bass'));
     if (results.length === before) return results;
     return results;
   }
