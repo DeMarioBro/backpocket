@@ -1,31 +1,55 @@
 // The "Send to Back Pocket" iPhone Shortcut (action: Run JavaScript on Webpage) runs UG_SCRIPT
-// on an Ultimate Guitar page in Safari. The script only gathers the raw page data; all the
-// reading happens here in the app, so the app can get smarter without changing the shortcut.
-export const UG_SCRIPT = `var r = { bp: 'ug', v: 2, url: location.href, title: document.title };
-try { var el = document.querySelector('.js-store'); if (el) r.store = el.getAttribute('data-content'); } catch (e) {}
-try { if (!r.store && window.UGAPP && window.UGAPP.store) r.store = JSON.stringify({ store: window.UGAPP.store }); } catch (e) {}
+// on an Ultimate Guitar page in Safari. The script only gathers the raw page (including its
+// full HTML); all the reading happens here in the app, so the app can get smarter without
+// anyone touching the shortcut again.
+export const UG_SCRIPT = `var r = { bp: 'ug', v: 3, url: location.href, title: document.title };
 try { var pre = document.querySelector('pre'); if (pre) r.pre = pre.innerText; } catch (e) {}
 try { var h = document.querySelector('h1'); if (h) r.h1 = h.innerText; } catch (e) {}
 try { r.meta = (document.body.innerText.match(/(Tuning|Key|Capo):[^\\n]{0,40}/g) || []).join('\\n'); } catch (e) {}
+try { r.html = document.documentElement.outerHTML; } catch (e) {}
 completion(JSON.stringify(r));`;
 
 // Is this text what the shortcut copied?
 export function isShortcutData(text) { return /^\s*\{\s*"bp"\s*:\s*"ug"/.test(text || ''); }
 
-function pageData(r) {
-  try { const d = JSON.parse(r.store); return (d && d.store && d.store.page && d.store.page.data) || null; } catch (e) { return null; }
+const unescapeHtml = s => s.replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+const tryJSON = s => { try { return JSON.parse(s); } catch (e) { return null; } };
+
+// Every JSON blob the page carries that might hold the song: UG's js-store, Next.js data, JSON scripts.
+function blobs(r) {
+  const out = [];
+  if (r.store) out.push(tryJSON(r.store));
+  const html = r.html || '';
+  let m = html.match(/class="js-store"[^>]*data-content="([^"]*)"/);
+  if (m) out.push(tryJSON(unescapeHtml(m[1])));
+  for (const s of html.matchAll(/<script[^>]*type="application\/(?:ld\+)?json"[^>]*>([\s\S]*?)<\/script>/g)) out.push(tryJSON(s[1]));
+  return out.filter(Boolean);
+}
+// Find the first object (depth-first) that has the given key.
+function findWith(v, key, depth = 0) {
+  if (!v || typeof v !== 'object' || depth > 12) return null;
+  if (!Array.isArray(v) && Object.prototype.hasOwnProperty.call(v, key)) return v;
+  for (const k of Object.keys(v)) { const f = findWith(v[k], key, depth + 1); if (f) return f; }
+  return null;
+}
+function pageParts(r) {
+  for (const b of blobs(r)) {
+    const tv = findWith(b, 'wiki_tab');
+    if (tv) return { tv, tab: findWith(b, 'song_name') || {} };
+  }
+  return { tv: {}, tab: {} };
 }
 
 // Turn the shortcut's data into the same text a copy from the UG page gives, for the importer.
 // Returns { text, source } where source says which part of the page the song came from.
 export function shortcutToText(raw) {
-  let r; try { r = JSON.parse(raw); } catch (e) { return { text: raw, source: 'unreadable' }; }
-  const p = pageData(r) || {};
-  const tab = p.tab || {}, tv = p.tab_view || {}, meta = tv.meta || {};
+  const r = tryJSON(raw); if (!r) return { text: raw, source: 'unreadable' };
+  const { tv, tab } = pageParts(r);
+  const meta = tv.meta || {};
   let title = tab.song_name || '', artist = tab.artist_name || '';
   // UG page titles look like "SONG CHORDS by ARTIST @ Ultimate-Guitar.Com".
   const m = String(r.title || '').match(/^(.*?)\s+(?:Official\s+)?(?:Chords|Tabs?|Ukulele Chords|Bass Tabs)\s+by\s+(.*?)\s*@/i);
-  if (!title && m) title = m[1]; if (!artist && m) artist = m[2];
+  if (!title && m) title = titleCase(m[1]); if (!artist && m) artist = m[2];
   if (!title && r.h1) title = String(r.h1).replace(/\s+(?:Official\s+)?(?:Chords|Tabs?)\s*$/i, '');
   const info = [];
   const tuning = meta.tuning && (meta.tuning.value || meta.tuning.name);
@@ -38,12 +62,20 @@ export function shortcutToText(raw) {
   const head = [title ? title + ' Chords' : '', artist ? 'by ' + artist : '', info.join(' ')].filter(Boolean).join('\n');
   return { text: head + '\n```\n' + body.replace(/\r\n?/g, '\n') + '\n```', source: content ? 'page data' : (r.pre ? 'page text' : 'nothing found') };
 }
+// UG page titles are in capitals ("COAL"); make them read like a title.
+function titleCase(s) { return s === s.toUpperCase() ? s.toLowerCase().replace(/(^|[\s(\-])(\w)/g, (a, b, c) => b + c.toUpperCase()) : s; }
 
-// A map of how the page data is laid out, with no lyrics: short values only, long text left out.
+// A map of how the page is laid out, with no lyrics: short values only, long text left out.
 // Lets Jeff send Claude the layout so chord shapes can be read from it.
 export function shortcutLayout(raw) {
-  let r; try { r = JSON.parse(raw); } catch (e) { return 'Could not read the shortcut data.'; }
-  const out = [`title: ${r.title || ''}`, `has page data: ${!!r.store}`, `has page text: ${!!r.pre}`];
+  const r = tryJSON(raw); if (!r) return 'Could not read the shortcut data.';
+  const html = r.html || '';
+  const count = w => (html.match(new RegExp(w, 'g')) || []).length;
+  const out = [`v${r.v || 1} · title: ${r.title || ''}`, `page text: ${!!r.pre} · html: ${html.length} chars`,
+    `js-store: ${count('js-store')} · applicature: ${count('applicature')} · wiki_tab: ${count('wiki_tab')} · tab_view: ${count('tab_view')} · __NEXT_DATA__: ${count('__NEXT_DATA__')} · svg: ${count('<svg')}`,
+    `scripts: ${[...html.matchAll(/<script([^>]*)>/g)].map(m => (m[1].match(/(?:id|type|src)="[^"]{0,60}"/g) || ['inline']).join(' ')).slice(0, 40).join(' | ')}`];
+  const i = html.indexOf('applicature');
+  if (i >= 0) out.push('near applicature: ' + html.slice(i, i + 300).replace(/[a-z]{4,}\s+[a-z]{4,}\s+[a-z]{4,}/gi, '…'));
   const walk = (v, path, depth) => {
     if (out.length > 400) return;
     if (Array.isArray(v) && v.every(x => x === null || typeof x !== 'object')) { out.push(`${path}: ${JSON.stringify(v).slice(0, 80)}`); return; }
@@ -52,7 +84,7 @@ export function shortcutLayout(raw) {
     if (typeof v === 'string') out.push(`${path}: ${v.length <= 24 && !/content|lyrics|text/i.test(path) ? JSON.stringify(v) : `text (${v.length} chars)`}`);
     else out.push(`${path}: ${JSON.stringify(v)}`);
   };
-  const p = pageData(r);
-  if (p) { walk(p.tab_view && p.tab_view.applicature, 'applicature', 0); walk(p.tab_view && p.tab_view.meta, 'meta', 0); walk(p.tab, 'tab', 0); }
+  const { tv, tab } = pageParts(r);
+  walk(tv.applicature, 'applicature', 0); walk(tv.meta, 'meta', 0); walk(tab, 'tab', 0);
   return out.join('\n');
 }

@@ -42,7 +42,7 @@ export async function render(root, [id], query) {
           <div class="songscroll" id="sc"><div id="pad"></div><div class="songbody songtext${landscape && !withSidebar ? ' cols2' : ''}" id="body"></div></div>
           <header class="songhead" id="head"></header>
           <div class="topstrip"></div>
-          <div class="playbar mini" id="bar"></div>
+          <div class="playbar trio" id="bar"></div>
           <div class="hud" id="hud"></div>
         </div></main>
       </div>`;
@@ -108,7 +108,9 @@ export async function render(root, [id], query) {
 
     function barHTML(s = song, idx = setIdx, playing = false) {
       return `
-        <button class="play" data-act="play" aria-label="${playing ? 'Pause auto-scroll' : 'Start auto-scroll'}, speed ${s.speed || 100}%">${playing ? icon.pause : icon.play}</button>`;
+        <button class="spd" data-act="slower" aria-label="Slower">−</button>
+        <button class="play" data-act="play" aria-label="${playing ? 'Pause auto-scroll' : 'Start auto-scroll'}, speed ${s.speed || 100}%">${playing ? icon.pause : icon.play}</button>
+        <button class="spd" data-act="faster" aria-label="Faster">+</button>`;
     }
     function drawBar() { bar.innerHTML = barHTML(song, setIdx, !!(scroller && scroller.playing)); }
 
@@ -125,7 +127,6 @@ export async function render(root, [id], query) {
     root.addEventListener('click', onClick);
     cleanups.push(() => root.removeEventListener('click', onClick));
     async function onClick(e) {
-      if (Date.now() - swallow < 600) { swallow = 0; return; }
       const ch = e.target.closest('.ch[data-chord]');
       if (ch) { openChord(ch.dataset.chord); return; }
       const kb = e.target.closest('[data-key]');
@@ -150,8 +151,8 @@ export async function render(root, [id], query) {
         case 'capoon': detailsOpen = true; await save({ capo: 1 }); drawHead(); break;
         case 'tuning': openTuning(); break;
         case 'play': scroller.toggle(); showHud(`${scroller.playing ? 'Playing' : 'Paused'} · ${song.speed || 100}%`); break;
-        case 'slower': setSpeed((song.speed || 100) - step); break;
-        case 'faster': setSpeed((song.speed || 100) + step); break;
+        case 'slower': setSpeed((song.speed || 100) - step); showHud(`Slower · ${song.speed}%`); break;
+        case 'faster': setSpeed((song.speed || 100) + step); showHud(`Faster · ${song.speed}%`); break;
       }
     }
     root.addEventListener('change', onChange);
@@ -171,27 +172,6 @@ export async function render(root, [id], query) {
       set: z => { song.zoom = z; applyZoom(); showHud(`Text size ${Math.round(z * 100)}%`); },
       onEnd: z => save({ zoom: z })
     }));
-    // Tap the right edge of the lyrics: top third faster, middle third play/pause, bottom third slower.
-    // Lyrics rarely reach that edge, and inside it the tap always means speed, even on a chord.
-    let tap = null, swallow = 0;
-    const inStrip = x => { const r = sc.getBoundingClientRect(); return x > r.right - Math.max(64, r.width * 0.2); };
-    const onDown = e => { tap = { x: e.clientX, y: e.clientY, t: Date.now() }; };
-    const onUp = e => {
-      if (!tap) return;
-      const moved = Math.hypot(e.clientX - tap.x, e.clientY - tap.y), quick = Date.now() - tap.t < 350; tap = null;
-      if (moved > 10 || !quick || !inStrip(e.clientX) || e.target.closest('button, a, input')) return;
-      swallow = Date.now();
-      const top = Math.max(sc.getBoundingClientRect().top, head.getBoundingClientRect().bottom);
-      const bottom = bar.getBoundingClientRect().top || window.innerHeight;
-      const third = (bottom - top) / 3;
-      // Any tap here starts a paused song. Top: faster. Bottom: slower. Middle: same speed (pauses if playing).
-      const was = scroller.playing;
-      if (e.clientY < top + third) { setSpeed((song.speed || 100) + step); if (!was) scroller.toggle(); showHud(`Faster · ${song.speed}%`); }
-      else if (e.clientY > bottom - third) { setSpeed((song.speed || 100) - step); if (!was) scroller.toggle(); showHud(`Slower · ${song.speed}%`); }
-      else { scroller.toggle(); showHud(`${scroller.playing ? 'Playing' : 'Paused'} · ${song.speed || 100}%`); }
-    };
-    sc.addEventListener('pointerdown', onDown); sc.addEventListener('pointerup', onUp);
-    cleanups.push(() => { sc.removeEventListener('pointerdown', onDown); sc.removeEventListener('pointerup', onUp); });
 
     // Set lists: the neighbouring songs are drawn just off-screen, so a swipe reveals them.
     if (set) {
@@ -203,7 +183,7 @@ export async function render(root, [id], query) {
         el.className = 'peek'; el.setAttribute('aria-hidden', 'true');
         el.style.left = (dir * 100) + '%';
         el.innerHTML = `<div class="songscroll"><div class="pk-pad"></div><div class="songbody songtext${landscape && !withSidebar ? ' cols2' : ''}" style="--fs:${(BASE_PX * (s2.zoom || 1)).toFixed(1)}px">${songHTML(s2)}</div></div>
-          <header class="songhead">${headHTML(s2, true, ni)}</header><div class="topstrip"></div><div class="playbar mini">${barHTML(s2, ni)}</div>`;
+          <header class="songhead">${headHTML(s2, true, ni)}</header><div class="topstrip"></div><div class="playbar trio">${barHTML(s2, ni)}</div>`;
         slider.append(el);
         requestAnimationFrame(() => { el.querySelector('.pk-pad').style.height = (el.querySelector('.songhead').offsetHeight + 16) + 'px'; });
       };

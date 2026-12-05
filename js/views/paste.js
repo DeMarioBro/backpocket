@@ -33,8 +33,10 @@ export async function render(root) {
       try {
         const t = await navigator.clipboard.readText();
         if (!t) { toast('The clipboard is empty'); return; }
-        pending = t; v.querySelector('#txt').value = t;
-        if (isShortcutData(t)) readSong(); // from the UG shortcut: go straight to the review
+        pending = t;
+        // From the UG shortcut: it's raw page data, so skip showing it and go straight to the review.
+        if (isShortcutData(t)) { v.querySelector('#txt').value = 'Song from the Ultimate Guitar shortcut'; readSong(); }
+        else v.querySelector('#txt').value = t;
       }
       catch (e) { toast('Tap and hold in the box, then choose Paste'); }
     });

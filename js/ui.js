@@ -50,7 +50,40 @@ export function sheet(html, { onClose, className = '' } = {}) {
   };
   scrim.addEventListener('click', close);
   el.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', close));
+  swipeToClose(el, scrim, close);
   return { el, close };
+}
+
+// Drag a sheet down to dismiss it: from the grabber or header, or from the content when it's
+// scrolled to the top. Let go past ~110px (or flick) and it closes; otherwise it springs back.
+function swipeToClose(el, scrim, close) {
+  let d = null;
+  const body = () => el.querySelector('.sheet-b');
+  el.addEventListener('touchstart', e => {
+    if (e.touches.length !== 1 || e.target.closest('input, textarea, select')) { d = null; return; }
+    const b = body(), onHandle = !!e.target.closest('.grabber, .sheet-h');
+    if (!onHandle && b && b.contains(e.target) && b.scrollTop > 0) { d = null; return; }
+    d = { y: e.touches[0].clientY, t: Date.now(), dy: 0, moving: false };
+  }, { passive: true });
+  el.addEventListener('touchmove', e => {
+    if (!d) return;
+    const dy = e.touches[0].clientY - d.y;
+    if (!d.moving) { if (dy < -4) { d = null; return; } if (dy < 8) return; d.moving = true; }
+    e.preventDefault();
+    d.dy = Math.max(0, dy);
+    el.style.transition = 'none'; el.style.transform = `translateY(${d.dy}px)`;
+    scrim.style.opacity = String(Math.max(0, 1 - d.dy / 400));
+  }, { passive: false });
+  const end = () => {
+    if (!d || !d.moving) { d = null; return; }
+    const fast = d.dy / Math.max(1, Date.now() - d.t) > 0.6, far = d.dy > 110;
+    d = null;
+    el.style.transition = ''; scrim.style.opacity = '';
+    if (far || fast) { el.style.transform = 'translateY(100%)'; close(); }
+    else el.style.transform = '';
+  };
+  el.addEventListener('touchend', end, { passive: true });
+  el.addEventListener('touchcancel', end, { passive: true });
 }
 
 // iOS-style alert. buttons: [{text, value, style:'cancel'|'danger'|'strong'}]. Resolves with value.
