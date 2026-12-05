@@ -104,10 +104,24 @@ export async function render(root, params) {
     const display = text.length ? text : ' ';
     const words = []; let cur = '';
     let wordStart = 0; const spans = [];
+    // Chords closer together than their labels are wide (an intro run like "Am F Dm G" before
+    // the words) would sit on top of each other. Open up space before the next chord instead,
+    // the way the song view does. Mono text is ~0.6em a letter; a label is ~0.53em a letter + padding.
+    const room = {}, lw = n => n.length * 0.53 + 0.95; // label width in em
+    const at = {}; L.chords.forEach((c, ci) => (at[c.pos] = at[c.pos] || []).push(ci)); // chords sharing a spot ("[C][G]") sit side by side
+    const spots = Object.keys(at).map(Number).sort((a, b) => a - b);
+    spots.forEach((p, k) => {
+      const next = spots[k + 1]; if (next == null) return;
+      const extra = at[p].reduce((w, ci) => w + lw(L.chords[ci].name), 0) - (next - p) * 0.6;
+      if (extra > 0) room[next - 1] = (room[next - 1] || 0) + extra;
+    });
     for (let i = 0; i < display.length; i++) {
-      const ci = L.chords.findIndex(c => c.pos === i);
-      const isSel = sel && sel.li === li && sel.ci === ci && ci >= 0;
-      cur += `<span class="ec${isSel ? ' sel' : ''}" data-li="${li}" data-pos="${i}">${esc(display[i])}${ci >= 0 ? `<span class="ecd${isSel ? ' sel' : ''}" data-li="${li}" data-ci="${ci}">${esc(L.chords[ci].name)}</span>` : ''}</span>`;
+      const here = at[i] || [], ci = here.length ? here[0] : -1;
+      const isSel = sel && sel.li === li && here.includes(sel.ci);
+      let off = 0;
+      const labels = here.map(cj => { const on = sel && sel.li === li && sel.ci === cj; const h = `<span class="ecd${on ? ' sel' : ''}" data-li="${li}" data-ci="${cj}"${off ? ` style="left:calc(-5px + ${off.toFixed(2)}em)"` : ''}>${esc(L.chords[cj].name)}</span>`; off += lw(L.chords[cj].name); return h; }).join('');
+      void ci;
+      cur += `<span class="ec${isSel ? ' sel' : ''}" data-li="${li}" data-pos="${i}"${room[i] ? ` style="margin-right:${room[i].toFixed(2)}em"` : ''}>${esc(display[i])}${labels}</span>`;
       if (display[i] === ' ' && display[i + 1] !== ' ') { words.push(cur); cur = ''; }
     }
     if (cur) words.push(cur);
