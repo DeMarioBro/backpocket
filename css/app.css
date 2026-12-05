@@ -261,7 +261,7 @@ button.ch.pressing { transform: scale(1.12); } /* grows while you hold it: long-
 .stage .bighud { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 9; width: 150px; padding: 18px 0 16px; border-radius: 20px; background: rgba(44,44,46,0.3); color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,0.6); /* see-through so chords stay visible */ display: flex; flex-direction: column; align-items: center; gap: 4px; opacity: 0; transition: opacity 0.2s; pointer-events: none; }
 .stage .bighud.show { opacity: 1; }
 .stage .bighud b { font-size: 28px; font-variant-numeric: tabular-nums; }
-.stage .bighud small { font-size: 13px; color: #98989F; }
+.stage .bighud small { font-size: 13px; font-weight: 600; color: #fff; opacity: 0.92; } /* white in light and dark */
 
 /* Editor */
 .edlines { font-size: var(--fs, 17px); }
