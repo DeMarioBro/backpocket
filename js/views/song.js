@@ -6,7 +6,7 @@ import { esc, icon, sheet, toast, isLandscapeTablet } from '../ui.js';
 import { transposeKey, suggestKeys, chordsIn, parseKey, keyName, isStandardTuning, tuningLabel, parseTuning, tuningString, TUNING_PRESETS, stringName, shiftNote } from '../theory.js';
 import { voicingsFor, diagramSVG } from '../voicings.js';
 import { songHTML, songMeta, byTitle, TAGS } from './common.js';
-import { AutoScroller, pinchZoom, keepAwake, pageSwipe, slideIn, clampSpeed } from './playback.js';
+import { AutoScroller, pinchZoom, pageSwipe, slideIn, clampSpeed } from './playback.js';
 
 const BASE_PX = 17;
 
@@ -172,7 +172,7 @@ export async function render(root, [id], query) {
       set: z => { song.zoom = z; applyZoom(); showHud(`Text size ${Math.round(z * 100)}%`); },
       onEnd: z => save({ zoom: z })
     }));
-    // Tap the right edge of the lyrics to change speed: upper half faster, lower half slower.
+    // Tap the right edge of the lyrics: top third faster, middle third play/pause, bottom third slower.
     // Lyrics rarely reach that edge, and inside it the tap always means speed, even on a chord.
     let tap = null, swallow = 0;
     const inStrip = x => { const r = sc.getBoundingClientRect(); return x > r.right - Math.max(64, r.width * 0.2); };
@@ -184,8 +184,10 @@ export async function render(root, [id], query) {
       swallow = Date.now();
       const top = Math.max(sc.getBoundingClientRect().top, head.getBoundingClientRect().bottom);
       const bottom = bar.getBoundingClientRect().top || window.innerHeight;
-      if (e.clientY < (top + bottom) / 2) { setSpeed((song.speed || 100) + step); showHud(`Faster · ${song.speed}%`); }
-      else { setSpeed((song.speed || 100) - step); showHud(`Slower · ${song.speed}%`); }
+      const third = (bottom - top) / 3;
+      if (e.clientY < top + third) { setSpeed((song.speed || 100) + step); showHud(`Faster · ${song.speed}%`); }
+      else if (e.clientY > bottom - third) { setSpeed((song.speed || 100) - step); showHud(`Slower · ${song.speed}%`); }
+      else { scroller.toggle(); showHud(`${scroller.playing ? 'Playing' : 'Paused'} · ${song.speed || 100}%`); }
     };
     sc.addEventListener('pointerdown', onDown); sc.addEventListener('pointerup', onUp);
     cleanups.push(() => { sc.removeEventListener('pointerdown', onDown); sc.removeEventListener('pointerup', onUp); });
@@ -276,7 +278,7 @@ export async function render(root, [id], query) {
       });
     }
 
-    cleanups.push(keepAwake());
+    // Only stage mode keeps the screen awake; here the phone follows its normal Auto-Lock setting.
     const onMq = () => build();
     mq.addEventListener ? mq.addEventListener('change', onMq) : mq.addListener(onMq);
     cleanups.push(() => (mq.removeEventListener ? mq.removeEventListener('change', onMq) : mq.removeListener(onMq)));

@@ -46,21 +46,26 @@ export async function render(root) {
   function shortcutHelp() {
     const sh = sheet(`<div class="grabber"></div><div class="sheet-h"><h3>Ultimate Guitar Shortcut</h3><button class="xbtn" data-close aria-label="Close">${icon.x}</button></div>
       <div class="sheet-b" style="font-size:15px;line-height:1.45">
-        <div class="group-h" style="padding-left:4px">Set up once</div>
+        <div class="group-h" style="padding-left:4px">1 · Allow scripts (once)</div>
+        <ol style="margin:0 0 12px;padding-left:22px">
+          <li>Open the <b>Settings</b> app › <b>Apps</b> › <b>Shortcuts</b> › <b>Advanced</b>. (Older iOS: Settings › Shortcuts › Advanced.)</li>
+          <li>Turn on <b>Allow Running Scripts</b>. Also turn on <b>Allow Sharing Large Amounts of Data</b>.</li>
+        </ol>
+        <div class="group-h" style="padding-left:4px">2 · Build the shortcut (once)</div>
         <ol style="margin:0 0 12px;padding-left:22px">
           <li>Tap <b>Copy Script</b> below.</li>
-          <li>Open the <b>Shortcuts</b> app and tap <b>+</b>. Name it <b>Send to Back Pocket</b>.</li>
-          <li>Tap the <b>ⓘ</b> (or the shortcut's name) and turn on <b>Show in Share Sheet</b>. Set it to receive <b>Safari web pages</b>.</li>
-          <li>Add the action <b>Run JavaScript on Web Page</b>. Select all of its sample script and paste over it.</li>
-          <li>Add the action <b>Copy to Clipboard</b>.</li>
-          <li>Optional: add <b>Show Notification</b> saying “Copied. Open Back Pocket.”</li>
+          <li>Open the <b>Shortcuts</b> app and tap <b>+</b> (top right). Tap the name at the top and rename it <b>Send to Back Pocket</b>.</li>
+          <li>In the search field at the bottom, type <b>Run JavaScript</b> and tap <b>Run JavaScript on Webpage</b>. A grey box with a sample script appears.</li>
+          <li>Tap inside the grey box, tap <b>Select All</b>, then <b>Paste</b>. The sample is replaced by the script you copied.</li>
+          <li>Search again for <b>Copy to Clipboard</b> and tap it so it sits under the first action.</li>
+          <li>Tap <b>ⓘ</b> at the bottom. Turn on <b>Show in Share Sheet</b>. In the <b>Receive</b> row, leave only <b>Safari webpages</b> selected. Tap <b>Done</b>, then <b>Done</b> again.</li>
         </ol>
         <button class="btn" id="copyscript" style="width:100%">Copy Script</button>
-        <div class="group-h" style="padding-left:4px;margin-top:18px">Each time</div>
+        <div class="group-h" style="padding-left:4px;margin-top:18px">3 · Each time</div>
         <ol style="margin:0 0 12px;padding-left:22px">
-          <li>Open the song in <b>Safari</b>. From the UG app: Share › Copy Link, then paste it into Safari.</li>
-          <li>Tap Safari's Share button › <b>Send to Back Pocket</b>. The first time, allow it to run on ultimate-guitar.com.</li>
-          <li>Come back here and tap <b>Paste from Clipboard</b>, then <b>Read Song</b>.</li>
+          <li>Open the song on <b>ultimate-guitar.com in Safari</b> (the website, not the UG app). From the UG app: Share › Copy Link, then paste it into Safari's address bar.</li>
+          <li>Tap Safari's <b>Share</b> button, scroll down the list, and tap <b>Send to Back Pocket</b>. The first time, tap <b>Allow</b> for ultimate-guitar.com.</li>
+          <li>Open Back Pocket › <b>Paste</b> › <b>Paste from Clipboard</b> › <b>Read Song</b>.</li>
         </ol>
       </div>`);
     sh.el.querySelector('#copyscript').addEventListener('click', async () => {

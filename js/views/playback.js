@@ -82,11 +82,11 @@ export function pinchZoom(el, { get, set, onEnd, min = 0.7, max = 2.2 }) {
   return () => { el.removeEventListener('touchstart', ts); el.removeEventListener('touchmove', tm); el.removeEventListener('touchend', te); el.removeEventListener('touchcancel', te); };
 }
 
-// Keep the screen on while a song is open (where the device supports it).
+// Keep the screen on (used by stage mode only), where the device supports it.
 export function keepAwake() {
   let lock = null, alive = true;
   const req = async () => {
-    try { if (alive && 'wakeLock' in navigator && document.visibilityState === 'visible') lock = await navigator.wakeLock.request('screen'); } catch (e) { /* not allowed or unsupported */ }
+    try { if (alive && 'wakeLock' in navigator && document.visibilityState === 'visible') { lock = await navigator.wakeLock.request('screen'); if (!alive) lock.release(); } } catch (e) { /* not allowed or unsupported */ }
   };
   const vis = () => { if (document.visibilityState === 'visible') req(); };
   document.addEventListener('visibilitychange', vis);

@@ -16,7 +16,7 @@ export async function render(root, [id], query) {
   const setIds = set ? (set.songIds || []) : [];
   let setIdx = set ? (query.i !== undefined ? Number(query.i) : setIds.indexOf(id)) : -1;
   const step = await db.getSetting('speedStep', 5);
-  const info = (s, i) => esc(s.title || '') + (set ? ` · ${i + 1} of ${setIds.length}` : '') + (s.capo ? ` · Capo ${s.capo}` : '') + (isStandardTuning(s.tuning) ? '' : ` · ${esc(tuningLabel(s.tuning))}`);
+  const info = (s, i) => `<span class="sttitle">${esc(s.title || '')}</span>` + [set ? `${i + 1} of ${setIds.length}` : '', s.capo ? `Capo ${s.capo}` : '', isStandardTuning(s.tuning) ? '' : esc(tuningLabel(s.tuning))].filter(Boolean).join(' · ');
   const exitHref = `#/song/${id}${set ? `?set=${set.id}&i=${setIdx}` : ''}`;
 
   root.innerHTML = `
