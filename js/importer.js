@@ -205,7 +205,8 @@ function importUGCore(raw) {
 // lines continue after a chords-only line and a gap (like a bridge with no label).
 function findUnlabeled(sections) {
   const flags = [];
-  sections.forEach((s, i) => { if (!s.name) flags.push(i); });
+  // Only parts with chords or lyrics need a name; a lone transcriber's note doesn't.
+  sections.forEach((s, i) => { if (!s.name && s.items.some(it => it.type === 'line' && it.text.trim())) flags.push(i); });
   return flags;
 }
 

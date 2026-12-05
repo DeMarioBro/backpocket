@@ -2,7 +2,7 @@
 import * as db from '../db.js';
 import { go } from '../app.js';
 import { esc, icon, toast, sheet } from '../ui.js';
-import { UG_SCRIPT } from '../ugshortcut.js';
+import { UG_SCRIPT, isShortcutData, shortcutToText, shortcutLayout } from '../ugshortcut.js';
 import { importText } from '../importer.js';
 import { parseKey, keyName } from '../theory.js';
 import { serializeBody } from '../chordpro.js';
@@ -30,17 +30,27 @@ export async function render(root) {
       </div>`;
     v.querySelector('#txt').addEventListener('input', e => { pending = e.target.value; });
     v.querySelector('#clip').addEventListener('click', async () => {
-      try { const t = await navigator.clipboard.readText(); if (t) { pending = t; v.querySelector('#txt').value = t; } else toast('The clipboard is empty'); }
+      try {
+        const t = await navigator.clipboard.readText();
+        if (!t) { toast('The clipboard is empty'); return; }
+        pending = t; v.querySelector('#txt').value = t;
+        if (isShortcutData(t)) readSong(); // from the UG shortcut: go straight to the review
+      }
       catch (e) { toast('Tap and hold in the box, then choose Paste'); }
     });
     v.querySelector('#ughelp').addEventListener('click', shortcutHelp);
-    v.querySelector('#read').addEventListener('click', () => {
-      if (!pending.trim()) { toast('Paste a song first'); return; }
-      result = importText(pending);
-      if (!result.sections.length) { toast('No song found in that text'); return; }
-      result.names = result.sections.map(s => s.name);
-      drawReview();
-    });
+    v.querySelector('#read').addEventListener('click', readSong);
+  }
+
+  function readSong() {
+    if (!pending.trim()) { toast('Paste a song first'); return; }
+    let shortcut = null, text = pending;
+    if (isShortcutData(pending)) { const c = shortcutToText(pending); shortcut = { raw: pending, source: c.source }; text = c.text; }
+    result = importText(text);
+    result.shortcut = shortcut;
+    if (!result.sections.length) { toast(shortcut ? 'The shortcut found no song on that page' : 'No song found in that text'); return; }
+    result.names = result.sections.map(s => s.name);
+    drawReview();
   }
 
   function shortcutHelp() {
@@ -100,6 +110,7 @@ export async function render(root) {
           ${!r.key ? `<div class="flag"><span class="ic">${icon.warn}</span><div class="grow">The paste doesn’t state a key. ${r.keySuggestions.length ? 'Pick one above' : 'Type it above'} so transposing spells chords correctly.</div></div>` : ''}
         </div>` : ''}
         ${done.length ? `<div class="group-h">Cleaned up automatically</div><div class="group">${done.map(d => `<div class="flag"><span class="ic">${icon.check}</span><div class="grow">${esc(d)}</div></div>`).join('')}</div>` : ''}
+        ${r.shortcut ? `<div class="group-f" style="padding:14px 32px 0">From the Ultimate Guitar shortcut (${esc(r.shortcut.source)}). <button id="layout" style="color:var(--tint);font-size:13px">Copy page layout for Claude</button></div>` : ''}
         <div class="group-h">Preview</div>
         <div class="preview songtext" style="--fs:15px">${songHTML(preview, { tappable: false })}</div>
       </div>`;
@@ -119,6 +130,10 @@ export async function render(root) {
   }
 
   v.addEventListener('click', async e => {
+    if (e.target.closest('#layout') && result && result.shortcut) {
+      try { await navigator.clipboard.writeText(shortcutLayout(result.shortcut.raw)); toast('Copied. Paste it to Claude.'); } catch (err) { toast('Could not copy'); }
+      return;
+    }
     if (e.target.closest('#back')) { drawPaste(); return; }
     const kb = e.target.closest('[data-key]');
     if (kb) { readFields(); result.key = kb.dataset.key; drawReview(); return; }
