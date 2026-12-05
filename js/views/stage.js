@@ -34,7 +34,7 @@ export async function render(root, [id], query) {
     hud.innerHTML = `${ic || ''}<b>${esc(big)}</b>${small ? `<small>${esc(small)}</small>` : ''}`;
     hud.classList.add('show'); clearTimeout(hudT); hudT = setTimeout(() => hud.classList.remove('show'), 1000);
   };
-  const scroller = new AutoScroller(sc, { getSpeed: () => song.speed || 100, getFontPx: fontPx });
+  const scroller = new AutoScroller(sc, { getSpeed: () => song.speed || 100, getFontPx: fontPx, content: body });
 
   // Taps are read by position (top, middle, bottom) so scrolling still works normally.
   let tStart = null;

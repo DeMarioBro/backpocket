@@ -74,7 +74,7 @@ export async function render(root, [id], query) {
         <div class="info">
           <h1>${esc(song.title || 'Untitled')}</h1>
           ${song.artist ? `<div class="artist">${esc(song.artist)}</div>` : ''}
-          <div class="chiprow">${chips.map(c => `<span class="pillinfo">${esc(c)}</span>`).join('')}
+          <div class="chiprow">${chips.map(c => `<button class="pillinfo" data-act="details" aria-label="${esc(c)}, show details">${esc(c)}</button>`).join('')}${capo ? '' : `<button class="pillinfo" data-act="capoon">Add capo</button>`}
             <button class="chip small${detailsOpen ? ' on' : ''}" data-act="details" aria-expanded="${detailsOpen}">Details ${detailsOpen ? '▴' : '▾'}</button></div>
           ${landscape ? '' : `<div class="controls"><span class="lbl">Transpose <b>${t > 0 ? '+' + t : t}</b>${t ? ` <button data-act="treset" style="color:var(--tint);font-size:15px;margin-left:6px">Reset</button>` : ''}</span>
             <span class="stepper"><button data-act="tdown" aria-label="Transpose down">−</button><i></i><button data-act="tup" aria-label="Transpose up">+</button></span></div>`}
@@ -119,7 +119,7 @@ export async function render(root, [id], query) {
 
     drawHead(); drawBody(); drawBar();
 
-    scroller = new AutoScroller(sc, { getSpeed: () => song.speed || 100, getFontPx: fontPx, onChange: drawBar, onEnd: drawBar });
+    scroller = new AutoScroller(sc, { getSpeed: () => song.speed || 100, getFontPx: fontPx, onChange: drawBar, onEnd: drawBar, content: body });
 
     let speedT;
     const setSpeed = v => { song.speed = clampSpeed(v); drawBar(); clearTimeout(speedT); speedT = setTimeout(() => save({ speed: song.speed }), 400); };
@@ -148,6 +148,7 @@ export async function render(root, [id], query) {
         case 'cdown': if (capo > 0) { await save({ capo: capo - 1 }); drawHead(); } break;
         case 'fav': await save({ favorite: !song.favorite }); drawHead(); if (withSidebar) drawSidebar(); break;
         case 'details': detailsOpen = !detailsOpen; drawHead(); break;
+        case 'capoon': detailsOpen = true; await save({ capo: 1 }); drawHead(); break;
         case 'play': scroller.toggle(); break;
         case 'slower': setSpeed((song.speed || 100) - step); break;
         case 'faster': setSpeed((song.speed || 100) + step); break;

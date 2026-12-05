@@ -7,8 +7,8 @@ import { state } from '../app.js';
 // A tap never pauses it; only dragging the page with a finger does, and it carries
 // on from wherever you leave it.
 export class AutoScroller {
-  constructor(el, { getSpeed, getFontPx, onEnd, onChange }) {
-    this.el = el; this.getSpeed = getSpeed; this.getFontPx = getFontPx; this.onEnd = onEnd; this.onChange = onChange;
+  constructor(el, { getSpeed, getFontPx, onEnd, onChange, content }) {
+    this.el = el; this.content = content || el.firstElementChild; this.getSpeed = getSpeed; this.getFontPx = getFontPx; this.onEnd = onEnd; this.onChange = onChange;
     this.playing = false; this.dragging = false; this.pos = 0; this.lastSet = 0; this.last = 0; this.raf = 0;
     this._move = e => { if (e.touches && e.touches.length === 1) this.dragging = true; };
     this._end = () => { if (this.dragging) { this.dragging = false; this.pos = this.el.scrollTop; this.lastSet = this.pos; } };
@@ -29,14 +29,18 @@ export class AutoScroller {
       if (this.dragging || Math.abs(cur - this.lastSet) > 2) {
         // The page was moved by hand (or by momentum): continue from there.
         this.pos = cur; this.lastSet = cur;
+        if (this.content) this.content.style.transform = '';
       } else {
         this.pos += this.getFontPx() * 1.15 * (this.getSpeed() / 100) * dt;
         const max = this.el.scrollHeight - this.el.clientHeight;
         if (this.pos >= max) { this.el.scrollTop = max; this.stop(); this.onEnd && this.onEnd(); return; }
-        this.el.scrollTop = this.pos;
-        // iPhones may round the position; remember what actually took effect, but keep our
-        // own exact position so slow and fast speeds both advance correctly.
+        // iPhones only scroll in whole pixels, which looks steppy at slow speeds. Scroll by
+        // whole pixels and slide the text by the leftover fraction for silky motion.
+        const whole = Math.floor(this.pos);
+        if (this.el.scrollTop !== whole) this.el.scrollTop = whole;
         this.lastSet = this.el.scrollTop;
+        const frac = this.pos - this.lastSet;
+        if (this.content) this.content.style.transform = frac > 0.01 && frac < 1.5 ? `translate3d(0,${(-frac).toFixed(3)}px,0)` : '';
       }
       this.raf = requestAnimationFrame(step);
     };
@@ -46,6 +50,7 @@ export class AutoScroller {
   stop() {
     if (!this.playing) return;
     this.playing = false; state.playing = false; cancelAnimationFrame(this.raf);
+    if (this.content) this.content.style.transform = '';
     this.onChange && this.onChange(false);
   }
   toggle() { this.playing ? this.stop() : this.start(); }
