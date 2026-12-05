@@ -2,9 +2,9 @@
 // the top edge for faster, the bottom edge for slower. X exits.
 import * as db from '../db.js';
 import { go } from '../app.js';
-import { esc, icon, toast } from '../ui.js';
+import { esc, icon } from '../ui.js';
 import { songHTML } from './common.js';
-import { AutoScroller, pinchZoom, keepAwake, swipe, clampSpeed } from './playback.js';
+import { AutoScroller, pinchZoom, keepAwake, pageSwipe, slideIn, clampSpeed } from './playback.js';
 
 const BASE_PX = 22;
 
@@ -59,11 +59,12 @@ export async function render(root, [id], query) {
     set: z => { song.zoom = z; body.style.setProperty('--fs', fontPx() + 'px'); },
     onEnd: z => db.saveSettings(song.id, { zoom: z })
   });
-  const unswipe = set ? swipe(sc, dir => {
-    const ni = setIdx + dir;
-    if (ni < 0 || ni >= setIds.length) { toast(dir > 0 ? 'Last song in the set' : 'First song in the set'); return; }
-    go(`#/stage/${setIds[ni]}?set=${set.id}&i=${ni}`, { replace: true });
+  const stageEl = root.querySelector('.stage');
+  const unswipe = set ? pageSwipe(sc, stageEl, {
+    canGo: dir => setIdx + dir >= 0 && setIdx + dir < setIds.length,
+    onCommit: dir => { const ni = setIdx + dir; sessionStorage.setItem('bp-slide', String(dir)); go(`#/stage/${setIds[ni]}?set=${set.id}&i=${ni}`, { replace: true }); }
   }) : () => {};
+  if (set) slideIn(stageEl);
   const unwake = keepAwake();
 
   return () => { scroller.destroy(); unpinch(); unswipe(); unwake(); sc.removeEventListener('pointerdown', onDown); sc.removeEventListener('pointerup', onUp); };

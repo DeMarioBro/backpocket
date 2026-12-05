@@ -6,7 +6,7 @@ import { esc, icon, sheet, toast, isLandscapeTablet } from '../ui.js';
 import { transposeKey, suggestKeys, chordsIn, parseKey, keyName } from '../theory.js';
 import { voicingsFor, diagramSVG } from '../voicings.js';
 import { songHTML, songMeta, byTitle, TAGS } from './common.js';
-import { AutoScroller, pinchZoom, keepAwake, swipe, clampSpeed } from './playback.js';
+import { AutoScroller, pinchZoom, keepAwake, pageSwipe, slideIn, clampSpeed } from './playback.js';
 
 const BASE_PX = 17;
 
@@ -171,11 +171,14 @@ export async function render(root, [id], query) {
       set: z => { song.zoom = z; applyZoom(); showHud(`Text size ${Math.round(z * 100)}%`); },
       onEnd: z => save({ zoom: z })
     }));
-    if (set) cleanups.push(swipe(sc, dir => {
-      const ni = setIdx + dir;
-      if (ni < 0 || ni >= setIds.length) { toast(dir > 0 ? 'Last song in the set' : 'First song in the set'); return; }
-      go(`#/song/${setIds[ni]}?set=${set.id}&i=${ni}`, { replace: true });
-    }));
+    if (set) {
+      const mainEl = root.querySelector('.songmain');
+      cleanups.push(pageSwipe(sc, mainEl, {
+        canGo: dir => setIdx + dir >= 0 && setIdx + dir < setIds.length,
+        onCommit: dir => { const ni = setIdx + dir; sessionStorage.setItem('bp-slide', String(dir)); go(`#/song/${setIds[ni]}?set=${set.id}&i=${ni}`, { replace: true }); }
+      }));
+      slideIn(mainEl);
+    }
 
     // iPad landscape sidebar
     async function drawSidebar() {

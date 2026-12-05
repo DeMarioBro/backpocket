@@ -3,34 +3,41 @@
 import { state } from '../app.js';
 
 // Smooth auto-scroll. Speed is a percentage; 100% moves about one line of text
-// every few seconds, scaled to the text size.
+// every few seconds, scaled to the text size. Speed changes apply instantly.
+// A tap never pauses it; only dragging the page with a finger does, and it carries
+// on from wherever you leave it.
 export class AutoScroller {
   constructor(el, { getSpeed, getFontPx, onEnd, onChange }) {
     this.el = el; this.getSpeed = getSpeed; this.getFontPx = getFontPx; this.onEnd = onEnd; this.onChange = onChange;
-    this.playing = false; this.hold = false; this.pos = 0; this.last = 0; this.raf = 0;
-    this._down = () => { this.hold = true; clearTimeout(this._ht); };
-    this._up = () => { clearTimeout(this._ht); this._ht = setTimeout(() => { this.hold = false; this.pos = this.el.scrollTop; }, 700); };
-    el.addEventListener('touchstart', this._down, { passive: true });
-    el.addEventListener('touchend', this._up, { passive: true });
-    el.addEventListener('touchcancel', this._up, { passive: true });
-    el.addEventListener('wheel', () => { this._down(); this._up(); }, { passive: true });
+    this.playing = false; this.dragging = false; this.pos = 0; this.lastSet = 0; this.last = 0; this.raf = 0;
+    this._move = e => { if (e.touches && e.touches.length === 1) this.dragging = true; };
+    this._end = () => { if (this.dragging) { this.dragging = false; this.pos = this.el.scrollTop; this.lastSet = this.pos; } };
+    el.addEventListener('touchmove', this._move, { passive: true });
+    el.addEventListener('touchend', this._end, { passive: true });
+    el.addEventListener('touchcancel', this._end, { passive: true });
   }
   start() {
     if (this.playing) return;
     const max = this.el.scrollHeight - this.el.clientHeight;
     if (this.el.scrollTop >= max - 2) this.el.scrollTop = 0; // at the end: start over
-    this.playing = true; state.playing = true; this.pos = this.el.scrollTop; this.last = performance.now();
+    this.playing = true; state.playing = true;
+    this.pos = this.el.scrollTop; this.lastSet = this.pos; this.last = performance.now();
     const step = t => {
       if (!this.playing) return;
       const dt = Math.min(0.1, (t - this.last) / 1000); this.last = t;
-      if (!this.hold) {
-        const pxPerSec = this.getFontPx() * 1.15 * (this.getSpeed() / 100);
-        this.pos += pxPerSec * dt;
+      const cur = this.el.scrollTop;
+      if (this.dragging || Math.abs(cur - this.lastSet) > 2) {
+        // The page was moved by hand (or by momentum): continue from there.
+        this.pos = cur; this.lastSet = cur;
+      } else {
+        this.pos += this.getFontPx() * 1.15 * (this.getSpeed() / 100) * dt;
         const max = this.el.scrollHeight - this.el.clientHeight;
         if (this.pos >= max) { this.el.scrollTop = max; this.stop(); this.onEnd && this.onEnd(); return; }
-        if (Math.abs(this.el.scrollTop - this.pos) > 40) this.pos = this.el.scrollTop; // the user moved it
         this.el.scrollTop = this.pos;
-      } else this.pos = this.el.scrollTop;
+        // iPhones may round the position; remember what actually took effect, but keep our
+        // own exact position so slow and fast speeds both advance correctly.
+        this.lastSet = this.el.scrollTop;
+      }
       this.raf = requestAnimationFrame(step);
     };
     this.raf = requestAnimationFrame(step);
@@ -44,9 +51,9 @@ export class AutoScroller {
   toggle() { this.playing ? this.stop() : this.start(); }
   destroy() {
     this.stop();
-    this.el.removeEventListener('touchstart', this._down);
-    this.el.removeEventListener('touchend', this._up);
-    this.el.removeEventListener('touchcancel', this._up);
+    this.el.removeEventListener('touchmove', this._move);
+    this.el.removeEventListener('touchend', this._end);
+    this.el.removeEventListener('touchcancel', this._end);
   }
 }
 
@@ -82,19 +89,52 @@ export function keepAwake() {
   return () => { alive = false; document.removeEventListener('visibilitychange', vis); try { lock && lock.release(); } catch (e) { /* ignore */ } };
 }
 
-// A quick horizontal swipe (one finger). dir = 1 for next (swipe right-to-left), -1 for previous.
-export function swipe(el, onSwipe) {
+// Swipe between songs in a set: the page follows your finger, then slides
+// the rest of the way (or springs back if you let go early).
+// target = the element that moves; canGo(dir) says whether there's a song that way.
+export function pageSwipe(el, target, { canGo, onCommit }) {
   let s = null;
-  const ts = e => { s = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() } : null; };
-  const te = e => {
-    if (!s || e.changedTouches.length !== 1) return;
-    const dx = e.changedTouches[0].clientX - s.x, dy = e.changedTouches[0].clientY - s.y;
-    if (Date.now() - s.t < 700 && Math.abs(dx) > 70 && Math.abs(dy) < Math.abs(dx) * 0.5) onSwipe(dx < 0 ? 1 : -1);
+  const width = () => target.offsetWidth || window.innerWidth;
+  const set = (x, anim) => { target.style.transition = anim ? 'transform 0.26s cubic-bezier(.2,.8,.2,1)' : 'none'; target.style.transform = x ? `translateX(${x}px)` : ''; };
+  const ts = e => { s = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now(), mode: null, dx: 0 } : null; };
+  const tm = e => {
+    if (!s) return;
+    if (e.touches.length !== 1) { if (s.mode === 'h') set(0, true); s = null; return; }
+    const dx = e.touches[0].clientX - s.x, dy = e.touches[0].clientY - s.y;
+    if (!s.mode) { if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return; s.mode = Math.abs(dx) > Math.abs(dy) * 1.2 ? 'h' : 'v'; }
+    if (s.mode !== 'h') return;
+    e.preventDefault();
+    const dir = dx < 0 ? 1 : -1;
+    s.dx = canGo(dir) ? dx : dx * 0.25; // rubber-band at the ends of the set
+    set(s.dx, false);
+  };
+  const te = () => {
+    if (!s || s.mode !== 'h') { s = null; return; }
+    const dx = s.dx, dir = dx < 0 ? 1 : -1, fast = Math.abs(dx) / Math.max(1, Date.now() - s.t) > 0.5;
     s = null;
+    if (canGo(dir) && (Math.abs(dx) > width() * 0.28 || (fast && Math.abs(dx) > 40))) {
+      set(-dir * width(), true);
+      setTimeout(() => onCommit(dir), 230);
+    } else set(0, true);
   };
   el.addEventListener('touchstart', ts, { passive: true });
+  el.addEventListener('touchmove', tm, { passive: false });
   el.addEventListener('touchend', te, { passive: true });
-  return () => { el.removeEventListener('touchstart', ts); el.removeEventListener('touchend', te); };
+  el.addEventListener('touchcancel', te, { passive: true });
+  return () => { el.removeEventListener('touchstart', ts); el.removeEventListener('touchmove', tm); el.removeEventListener('touchend', te); el.removeEventListener('touchcancel', te); };
+}
+
+// After a swipe, slide the new song in from the side it came from.
+export function slideIn(target) {
+  const dir = Number(sessionStorage.getItem('bp-slide') || 0);
+  sessionStorage.removeItem('bp-slide');
+  if (!dir) return;
+  target.style.transition = 'none';
+  target.style.transform = `translateX(${dir * (target.offsetWidth || window.innerWidth)}px)`;
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    target.style.transition = 'transform 0.28s cubic-bezier(.2,.8,.2,1)';
+    target.style.transform = '';
+  }));
 }
 
 export function clampSpeed(v) { return Math.max(10, Math.min(400, Math.round(v))); }

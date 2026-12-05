@@ -86,8 +86,14 @@ export async function render(root, params) {
     });
     return out.join('');
   }
+  const isChordRow = L => L.chords.length && !/[a-z]{2}/i.test(L.lyric.replace(/\bx\d\b|\(x?\d+x?\)/gi, ''));
   function lineInner(li) {
     const L = lines[li];
+    if (isChordRow(L)) {
+      // Chords-only line (an intro or a run): show the chords as a row; nudge swaps order.
+      const marker = L.lyric.trim();
+      return `<span class="chordrow">${L.chords.map((c, ci) => { const on = sel && sel.li === li && sel.ci === ci; return `<span class="ecd static${on ? ' sel' : ''}" data-li="${li}" data-ci="${ci}">${esc(c.name)}</span>`; }).join('')}<button class="chip small" data-addto="${li}" aria-label="Add a chord">+</button>${marker ? `<span style="color:var(--secondary);margin-left:4px">${esc(marker)}</span>` : ''}</span>`;
+    }
     const maxPos = L.chords.reduce((m, c) => Math.max(m, c.pos), -1);
     const text = L.lyric.length > maxPos ? L.lyric : L.lyric + ' '.repeat(maxPos + 1 - L.lyric.length);
     const display = text.length ? text : ' ';
@@ -205,6 +211,20 @@ export async function render(root, params) {
       return;
     }
     if (mode !== 'chords' || dragging) return;
+    const add = e.target.closest('[data-addto]');
+    if (add) {
+      const li = Number(add.dataset.addto), L = lines[li];
+      pushUndo();
+      const marker = L.lyric.trim();
+      const last = L.chords.reduce((m, c) => Math.max(m, c.pos), -2);
+      L.lyric = ' '.repeat(last + 3) + (marker ? ' ' + marker : '');
+      L.chords.push({ pos: last + 2, name: lastChord });
+      // keep chords spaced two apart, marker after them
+      L.chords.sort((a, b) => a.pos - b.pos).forEach((c, i) => { c.pos = i * 2; });
+      L.lyric = ' '.repeat(L.chords.length * 2) + (marker ? marker : '');
+      commitLine(li); select(li, L.chords.length - 1); root.querySelector('#undo').disabled = false;
+      return;
+    }
     const cd = e.target.closest('.ecd');
     if (cd) { select(Number(cd.dataset.li), Number(cd.dataset.ci)); return; }
     const ch = e.target.closest('.ec');
@@ -222,6 +242,11 @@ export async function render(root, params) {
 
   function nudge(d) {
     const L = lines[sel.li], c = L.chords[sel.ci];
+    if (isChordRow(L)) {
+      const j = sel.ci + d; if (j < 0 || j >= L.chords.length) return;
+      pushUndo(); const n = L.chords[j].name; L.chords[j].name = c.name; c.name = n; sel.ci = j;
+      commitLine(sel.li); redrawLine(sel.li); drawBar(); root.querySelector('#undo').disabled = false; return;
+    }
     const maxPos = Math.max(L.lyric.length - 1 + 8, c.pos + 1);
     const np = Math.max(0, Math.min(maxPos, c.pos + d));
     if (np === c.pos || L.chords.some((o, k) => k !== sel.ci && o.pos === np)) return;
@@ -249,7 +274,7 @@ export async function render(root, params) {
   // Dragging a chord along its line.
   let dragging = false;
   on('pointerdown', e => {
-    const cd = e.target.closest('.ecd'); if (!cd || mode !== 'chords') return;
+    const cd = e.target.closest('.ecd'); if (!cd || mode !== 'chords' || cd.classList.contains('static')) return;
     const li = Number(cd.dataset.li), ci = Number(cd.dataset.ci);
     const L = lines[li], chord = L.chords[ci];
     const startX = e.clientX; let moved = false, pushed = false;
