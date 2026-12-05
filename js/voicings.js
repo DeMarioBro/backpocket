@@ -20,6 +20,8 @@ const OPEN = {
   'G': ['320003', '320033'], 'G7': ['320001'], 'Gmaj7': ['320002'], 'G6': ['320000'], 'Gsus4': ['3x0013'], 'Gadd9': ['300003'], 'G5': ['355xxx'],
   'A': ['x02220'], 'Am': ['x02210'], 'A7': ['x02020'], 'Am7': ['x02010'], 'Amaj7': ['x02120'], 'Asus2': ['x02200'], 'Asus4': ['x02230'], 'A5': ['x022xx'], 'A7sus4': ['x02030'], 'Aadd9': ['x02420'],
   'B7': ['x21202'], 'Bm': ['x24432'], 'Bm7': ['x20202'],
+  // Shapes from Jeff's Ultimate Guitar charts (Lucky)
+  'Bmaj7sus4/G#': ['424300'], 'Bmaj7sus4': ['x24300'], 'F#7add11': ['224300', '244300'], 'Badd11': ['799800'], 'Badd11/A#': ['699800'], 'Emaj7/G#': ['466400'],
   'D/F#': ['200232'], 'C/G': ['332010'], 'G/B': ['x20003'], 'C/E': ['032010'], 'Am/G': ['302210'], 'G/F#': ['200033'], 'D/A': ['x00232'], 'F/C': ['x33211'], 'C/B': ['x22010'], 'A/C#': ['x42220'], 'Em/B': ['x22000'], 'D/C': ['x30232'], 'Fmaj7/C': ['x33210']
 };
 
@@ -40,7 +42,7 @@ const A_SHAPES = {
 
 // Normalise how a chord's quality is written, e.g. "min7" -> "m7", "M7" -> "maj7".
 export function normQuality(q) {
-  let s = q.replace(/\s/g, '');
+  let s = q.replace(/\s|\*/g, '');
   const map = [
     [/^(min|mi|-)(?=$|\d|add|maj)/, 'm'], [/^(M|Δ|ma)(?=7|9|$)/, 'maj'], [/^maj$/, ''], [/^sus$/, 'sus4'], [/^add2$/, 'add9'],
     [/^(dim7|°7|o7)$/, 'dim'], [/^(°|o)$/, 'dim'], [/^\+$/, 'aug'], [/^(ø|ø7)$/, 'm7b5'], [/^7sus$/, '7sus4'], [/^madd2$/, 'madd9'], [/^2$/, 'sus2']
@@ -76,6 +78,7 @@ function movable(rootIdx, quality) {
 
 // All shapes for a chord name, best first. Each: {frets:[6], label}
 export function voicingsFor(name) {
+  name = String(name).replace(/\*/g, '');
   const c = parseChord(name);
   if (!c) return [];
   const rootIdx = noteIndex(c.root);
@@ -102,8 +105,13 @@ export function voicingsFor(name) {
     if (results.length === before) return results;
     return results;
   }
+  // Find the closest shape we know: drop "add" notes, then sus, then extensions.
+  const has = x => E_SHAPES[x] || A_SHAPES[x];
   let qq = q;
-  for (let guard = 0; guard < 4 && !E_SHAPES[qq] && !A_SHAPES[qq]; guard++) qq = FALLBACK[qq] ?? qq.replace(/\d+$/, '');
+  if (!has(qq)) {
+    const cands = [FALLBACK[q], q.replace(/\(?add\d+\)?/, ''), q.replace(/\(?add\d+\)?/, '').replace(/sus\d?/, ''), q.replace(/sus\d?/, ''), q.replace(/\d+$/, ''), /^m(?!aj)/.test(q) ? 'm' : ''];
+    qq = cands.find(x => x !== undefined && has(x)) ?? '';
+  }
   for (const n of names(c.root + qq)) (OPEN[n] || []).forEach(s => push(toArr(s), qq !== q ? 'Simplified: ' + c.root + qq : ''));
   movable(rootIdx, qq).sort((a, b) => baseFret(a) - baseFret(b)).forEach(f => push(f, qq !== q ? 'Simplified: ' + c.root + qq : ''));
   void qualities;

@@ -5,13 +5,13 @@ import { suggestKeys, chordsIn, parseKey, transposeKey, keyName } from './theory
 
 
 const QUALITY = '(?:maj|min|dim|aug|sus|add|m(?!a)|M|\\+|°|ø|\\d|[#b](?=\\d)|\\(|\\))*';
-const CHORD_RE = new RegExp('^[A-G][#b]?' + QUALITY + '(?:/[A-G][#b]?)?$');
+const CHORD_RE = new RegExp('^[A-G][#b]?' + QUALITY + '\\*?(?:/[A-G][#b]?)?$'); // a trailing * marks a special voicing on UG
 const MARKER_RE = /^(?:\(?x\s?\d+\)?|\(?\d+\s?x\)?|\|+|-+|%|N\.?C\.?|\/+|\.\.\.?)$/i;
 const SECTION_WORDS = 'intro|verse|pre-?chorus|chorus|bridge|outro|solo|interlude|instrumental|refrain|hook|coda|break|tag|ending|riff|post-?chorus';
 const BARE_SECTION_RE = new RegExp('^\\s*((?:' + SECTION_WORDS + ')(?:\\s*\\d+)?)\\s*:?\\s*(\\(?x\\s?\\d+\\)?)?\\s*$', 'i');
-const BRACKET_SECTION_RE = /^\s*\[([^\]]{1,40})\]\s*$/;
-const TAB_RE = /^\s*[A-Ga-g][#b]?\s*\|[-0-9xhpbrsv\/\\~|.()^*=<> ]*-[-0-9xhpbrsv\/\\~|.()^*=<> ]*$/i;
-const NOTE_HINT_RE = /youtube|https?:|tabbed|hammer|pull[- ]?off|slide|fret|strum|pick(ing)?\b|tuning|capo|play(ed)? (it|this)/i;
+const BRACKET_SECTION_RE = /^\s*\[([^\]]{1,40})\]\s*:?\s*$/;
+const TAB_RE = /^\s*[A-Ga-g][#b]?\s*\|.*-{2,}/; // a tab row, possibly with a side note
+const NOTE_HINT_RE = /youtube|https?:|tabbed|transcribed|thanks to|from the album|hammer|pull[- ]?off|slide|fret|strum|pick(ing)?\b|tuning|capo|play(ed)? (it|this)/i;
 const UG_CHROME_RE = [
   /^\s*[\d,]+\s*views/i, /^\s*Author:/i, /^\s*Speed\s*$/i, /^\s*Tr\.\s*-?\d+\s*$/i,
   /^\s*-?\d+(\.\d+)?\s*$/, /^\s*Difficulty:/i, /^\s*Capo:\s*$/i, /^\s*```\s*$/
@@ -114,7 +114,7 @@ function importUGCore(raw) {
   };
   const looksLikeNote = (line) => {
     const inInstrumental = cur && /intro|outro|solo|instrumental|interlude|riff/i.test(cur.name);
-    return inInstrumental || NOTE_HINT_RE.test(line) || line.trim().length > 72;
+    return (inInstrumental && line.trim().split(/\s+/).length >= 5) || NOTE_HINT_RE.test(line) || line.trim().length > 72;
   };
 
   for (let i = 0; i < lines.length; i++) {
@@ -140,7 +140,10 @@ function importUGCore(raw) {
       if (song.title && t.toLowerCase().startsWith(song.title.toLowerCase()) && /\s[-–]\s/.test(t)) { continue; }
     }
 
+    // A chord chart line ("Dmaj7   xx022x"): the app draws its own shapes.
+    if (/^\s*[A-G]\S*\s+[xX0-9OoQ@]{5,7}\s*$/.test(line)) { if (!song.skipped.includes('Chord shape chart')) song.skipped.push('Chord shape chart'); continue; }
     const sec = sectionName(line);
+    if (sec && /^chords?$/i.test(sec)) { gap = false; continue; }
     if (sec) { seenSection = true; gap = false; section(sec); continue; }
     // After a blank line, new chords or lyrics start an unlabeled part (UG often leaves
     // bridges and repeats unlabeled). Notes and tabs stay with the part above.
@@ -178,7 +181,7 @@ function importUGCore(raw) {
 
     // Plain text: a lyric without chords, or a note from the transcriber.
     ensure();
-    if (looksLikeNote(line) || pendingNote.length) { pendingNote.push(t); continue; }
+    if (!seenSection || looksLikeNote(line) || pendingNote.length) { pendingNote.push(t); continue; }
     cur.items.push({ type: 'line', text: t, src: [line] });
   }
   flushNote();
