@@ -31,6 +31,11 @@ function blobs(r) {
 // Pull JSON objects out of script code like  window.X = {...};  by matching braces.
 function jsonIn(code) {
   const found = [];
+  // Data handed over as a string: JSON.parse("{\"data\":...}")
+  for (const m of code.matchAll(/JSON\.parse\(\s*"((?:[^"\\]|\\.)*)"\s*\)/g)) {
+    const j = tryJSON(tryJSON('"' + m[1] + '"') || '');
+    if (j && JSON.stringify(j).includes('wiki_tab')) return [j];
+  }
   for (let start = code.indexOf('{'), tries = 0; start >= 0 && tries < 30; start = code.indexOf('{', start + 1), tries++) {
     let depth = 0, inStr = false, esc = false, end = -1;
     for (let i = start; i < code.length; i++) {
@@ -97,6 +102,9 @@ export function shortcutLayout(raw) {
   const dc = [...html.matchAll(/data-content="([^"]*)"/g)].map(m => m[1].length);
   out.push(`data-content attributes: ${dc.length ? dc.join(', ') + ' chars' : 'none'}`);
   out.push(`svg tags: ${[...html.matchAll(/<svg([^>]*)>/g)].slice(0, 4).map(m => (m[1].match(/(?:class|viewBox|width)="[^"]{0,40}"/g) || []).join(' ')).join(' | ')}`);
+  // What surrounds UG's data markers, with runs of ordinary words blanked so no lyrics come along.
+  const around = w => { const out2 = []; let k = -1; while ((k = html.indexOf(w, k + 1)) >= 0 && out2.length < 2) out2.push(html.slice(Math.max(0, k - 160), k + 160).replace(/\s+/g, ' ').replace(/[A-Za-z']+(?:[ ,]+[A-Za-z']+){2,}/g, m => m.length > 12 ? '…' : m)); return out2; };
+  for (const w of ['js-store', 'wiki_tab', 'tab_view']) for (const c of around(w)) out.push(`around ${w}: ${c}`);
   const i = html.indexOf('applicature');
   if (i >= 0) out.push('near applicature: ' + html.slice(i, i + 300).replace(/[a-z]{4,}\s+[a-z]{4,}\s+[a-z]{4,}/gi, '…'));
   const walk = (v, path, depth) => {

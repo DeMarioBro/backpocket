@@ -8,7 +8,7 @@
 // Set light/dark before anything draws, so the status bar area matches the app from launch.
 (function () {
   var pref = 'auto'; try { pref = localStorage.getItem('bp-theme') || 'auto'; } catch (e) {}
-  var dark = pref === 'dark' || (pref === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+  var dark = pref === 'dark' || (pref !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   document.querySelector('meta[name="theme-color"]').setAttribute('content', dark ? '#050505' : '#FEFDFB');
 })();

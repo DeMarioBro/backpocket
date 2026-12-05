@@ -2,7 +2,7 @@
 import * as db from './db.js';
 import { toast } from './ui.js';
 
-export const APP_VERSION = '1.0.12';
+export const APP_VERSION = '1.0.14';
 
 const routes = [
   [/^#\/songs$/, () => import('./views/library.js')],
@@ -67,7 +67,11 @@ export function applyTheme(pref) {
   if (pref) themePref = pref;
   const dark = themePref === 'dark' || (themePref === 'auto' && mq.matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.setAttribute('content', dark ? '#050505' : '#FEFDFB'));
+  // Swap in a fresh theme-color tag: iPhone Home Screen apps can ignore edits to the old one,
+  // which left a white bar behind the clock after switching to dark.
+  document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.remove());
+  const tc = document.createElement('meta'); tc.name = 'theme-color'; tc.content = dark ? '#050505' : '#FEFDFB';
+  document.head.append(tc);
   try { localStorage.setItem('bp-theme', themePref); } catch (e) { /* private mode */ }
 }
 mq.addEventListener ? mq.addEventListener('change', () => applyTheme()) : mq.addListener(() => applyTheme());
