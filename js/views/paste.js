@@ -70,6 +70,7 @@ export async function render(root) {
           <li>In the search field at the bottom, type <b>Run JavaScript</b> and tap <b>Run JavaScript on Webpage</b>. A grey box with a sample script appears.</li>
           <li>Tap inside the grey box, tap <b>Select All</b>, then <b>Paste</b>. The sample is replaced by the script you copied.</li>
           <li>Search again for <b>Copy to Clipboard</b> and tap it so it sits under the first action.</li>
+          <li>Optional, to jump back here afterwards: add <b>Open URLs</b> under it and type <b>webapp://</b> as the URL. (Unofficial iPhone trick; if you have several Home Screen web apps it may open a different one.)</li>
           <li>Tap <b>ⓘ</b> at the bottom. Turn on <b>Show in Share Sheet</b>. In the <b>Receive</b> row, leave only <b>Safari webpages</b> selected. Tap <b>Done</b>, then <b>Done</b> again.</li>
         </ol>
         <button class="btn" id="copyscript" style="width:100%">Copy Script</button>
