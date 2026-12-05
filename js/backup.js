@@ -19,6 +19,33 @@ export function deviceName() {
   return 'browser';
 }
 
+// A file with just one song, or one set list and its songs, to send to someone else.
+// Personal bits stay behind: favorites, version history, and tags other than Cover/Original.
+// Zoom and scroll speed don't apply on the other end (the file isn't from their device).
+export function buildShare({ songs = [], setlists = [] }) {
+  const clean = s => ({ ...s, favorite: false, tags: (s.tags || []).filter(t => t === 'Cover' || t === 'Original') });
+  return { format: FORMAT, version: VERSION, exportedAt: db.now(), from: 'shared', songs: songs.map(clean), setlists, history: [] };
+}
+export function shareName(title) { return `${String(title || 'Song').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() || 'Song'} (Back Pocket).json`; }
+
+// Hand a file to the iPhone share sheet (AirDrop, Messages, Files…), or download it elsewhere.
+// Returns false if the person closed the share sheet.
+export async function sendFile(data, name, title) {
+  const file = new File([JSON.stringify(data)], name, { type: 'application/json' });
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title });
+    else {
+      const url = URL.createObjectURL(file);
+      const a = document.createElement('a'); a.href = url; a.download = name; document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+    }
+    return true;
+  } catch (err) {
+    if (err && err.name === 'AbortError') return false;
+    throw err;
+  }
+}
+
 export function fileName(date = new Date()) {
   const d = date.toISOString().slice(0, 10);
   return `Back Pocket Library ${d}.json`;

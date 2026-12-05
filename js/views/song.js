@@ -9,6 +9,7 @@ import { songHTML, songMeta, byTitle, TAGS } from './common.js';
 import { AutoScroller, pinchZoom, pageSwipe, slideIn, clampSpeed } from './playback.js';
 import { strum } from '../pluck.js';
 import { substitutions, swapChord } from '../subs.js';
+import { buildShare, shareName, sendFile } from '../backup.js';
 
 const BASE_PX = 17;
 
@@ -73,6 +74,7 @@ export async function render(root, [id], query) {
           ${landscape ? `<span class="lbl" style="font-size:15px;color:var(--secondary);margin-right:6px">Transpose <b style="color:var(--label)">${t > 0 ? '+' + t : t}</b></span><span class="stepper" style="margin-right:6px"><button data-act="tdown" aria-label="Transpose down">−</button><i></i><button data-act="tup" aria-label="Transpose up">+</button></span>` : ''}
           ${set ? `<span class="setpos" style="margin-right:4px">${(peek ? peekIdx : setIdx) + 1} of ${setIds.length}</span>` : ''}
           <a class="nb" href="#/stage/${esc(s.id)}${set ? `?set=${esc(set.id)}&i=${peek ? peekIdx : setIdx}` : ''}" aria-label="Stage mode">${icon.stage}</a>
+          <button class="nb" data-act="share" aria-label="Share this song">${icon.share}</button>
           <button class="nb heart${s.favorite ? ' on' : ''}" data-act="fav" aria-pressed="${!!s.favorite}" aria-label="${s.favorite ? 'Remove from favorites' : 'Add to favorites'}">${icon.heart}</button>
           <a class="nb" href="#/edit/${esc(s.id)}">Edit</a>
         </div>
@@ -150,6 +152,10 @@ export async function render(root, [id], query) {
         case 'cup': if (capo < 11) { await save({ capo: capo + 1 }); drawHead(); } break;
         case 'cdown': if (capo > 0) { await save({ capo: capo - 1 }); drawHead(); } break;
         case 'fav': await save({ favorite: !song.favorite }); drawHead(); if (withSidebar) drawSidebar(); break;
+        case 'share':
+          try { if (await sendFile(buildShare({ songs: [song] }), shareName(song.title), song.title || 'Song')) toast('Song shared'); }
+          catch (err) { toast('Sharing didn’t finish. Try again.'); }
+          break;
         case 'details': detailsOpen = !detailsOpen; drawHead(); break;
         case 'capoon': detailsOpen = true; await save({ capo: 1 }); drawHead(); break;
         case 'tuning': openTuning(); break;

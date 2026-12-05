@@ -96,7 +96,14 @@ function movable(rootIdx, quality) {
 
 // Names of the chords in Jeff's own library (voicings.json), for substitution ideas.
 let PRIMARY = null; // main names only (not aliases like Emadd2 for Em(add9))
-export function libraryNames() { return PRIMARY || Object.keys(YOURS); }
+// 'jeff' = Jeff's voicings first (voicings.json); 'builtin' = standard shapes only, for anyone
+// else using the app. Kept in localStorage too so it's known before anything draws.
+let LIB = (() => { try { return localStorage.getItem('bp-chordlib') || ''; } catch (e) { return ''; } })();
+export function chordLibrary() { return LIB || 'jeff'; }
+export function hasChordLibraryChoice() { return !!LIB; }
+export function setChordLibrary(v) { LIB = v === 'builtin' ? 'builtin' : 'jeff'; try { localStorage.setItem('bp-chordlib', LIB); } catch (e) { /* private mode */ } }
+const mine = () => (chordLibrary() === 'jeff' ? YOURS : {});
+export function libraryNames() { return chordLibrary() === 'jeff' ? (PRIMARY || Object.keys(YOURS)) : []; }
 
 // All shapes for a chord name, best first. Each: {frets:[6], label}
 export function voicingsFor(name) {
@@ -116,7 +123,8 @@ export function voicingsFor(name) {
     if (p.bass) { for (const r of [noteName(i, false), noteName(i, true)]) for (const b of [noteName(bi, false), noteName(bi, true)]) all.add(r + p.quality + '/' + b); }
     return [...all];
   };
-  for (const n of names(name)) (YOURS[n] || []).forEach(s => push(toArr(s.frets || s), 'Your voicing' + (s.label ? ' · ' + s.label : '')));
+  const lib = mine();
+  for (const n of names(name)) (lib[n] || []).forEach(s => push(toArr(s.frets || s), 'Your voicing' + (s.label ? ' · ' + s.label : '')));
   const qualities = [c.quality, q];
   for (const n of names(name)) (OPEN[n] || []).forEach(s => push(toArr(s), ''));
   if (c.bass) {

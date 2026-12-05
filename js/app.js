@@ -1,8 +1,9 @@
 // Back Pocket — app start-up and screen routing.
 import * as db from './db.js';
 import { toast } from './ui.js';
+import { setChordLibrary, hasChordLibraryChoice } from './voicings.js';
 
-export const APP_VERSION = '1.0.27';
+export const APP_VERSION = '1.0.28';
 
 const routes = [
   [/^#\/songs$/, () => import('./views/library.js')],
@@ -91,6 +92,16 @@ document.addEventListener('dblclick', e => e.preventDefault(), { passive: false 
 
 async function start() {
   applyTheme(await db.getSetting('theme', 'auto'));
+  // Chord library default: an existing library (Jeff's devices) keeps Jeff's shapes; a brand-new
+  // install (a friend trying the app) starts with built-in shapes. Changeable in the gear screen.
+  try {
+    const saved = await db.getSetting('chordLib', null);
+    if (saved) setChordLibrary(saved);
+    else if (!hasChordLibraryChoice()) {
+      const pick = (await db.getAll('songs')).length ? 'jeff' : 'builtin';
+      setChordLibrary(pick); await db.setSetting('chordLib', pick);
+    }
+  } catch (e) { /* keep the default */ }
   // The Unchecked tag was renamed Review (1.0.24). Rename it on any song that still has it,
   // including songs that arrive later from an older backup file.
   try {

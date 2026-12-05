@@ -2,7 +2,8 @@
 import * as db from '../db.js';
 import { go, state, applyTheme, APP_VERSION } from '../app.js';
 import { esc, icon, toast, fmtDate } from '../ui.js';
-import { buildExport, fileName, parseFile, deviceName } from '../backup.js';
+import { buildExport, fileName, parseFile, deviceName, sendFile } from '../backup.js';
+import { chordLibrary, setChordLibrary } from '../voicings.js';
 
 export async function render(root) {
   const [songs, sets, lastExport, theme, step] = await Promise.all([
@@ -24,7 +25,7 @@ export async function render(root) {
         </div>
         <div class="group-h">Export</div>
         <div class="group" style="padding:16px">
-          <div style="font-size:15px;line-height:1.4;margin-bottom:12px">Saves every song, set list and setting (keys, capo, zoom, scroll speed, chord shapes) in one file. Then AirDrop it to your other device or save it to iCloud Drive.</div>
+          <div style="font-size:15px;line-height:1.4;margin-bottom:12px">Saves every song, set list and setting (keys, capo, chord shapes) in one file. Then AirDrop it to your other device or save it to iCloud Drive. Zoom and scroll speed stay with each device.</div>
           <button class="btn block" id="export"${songs.length ? '' : ' disabled'}>Export Library…</button>
         </div>
         <div class="group-h">Import</div>
@@ -33,6 +34,9 @@ export async function render(root) {
         <div class="warnbox">${icon.warn}<div>Songs are stored only on ${esc(devLabel)}. Removing Back Pocket from your Home Screen deletes them, so export regularly.</div></div>
         <div class="group-h">Appearance</div>
         <div style="padding:0 16px"><div class="seg" role="group" aria-label="Appearance">${['auto', 'light', 'dark'].map(t => `<button data-thm="${t}" class="${theme === t ? 'on' : ''}">${t === 'auto' ? 'Match Phone' : t[0].toUpperCase() + t.slice(1)}</button>`).join('')}</div></div>
+        <div class="group-h">Chord shapes</div>
+        <div style="padding:0 16px"><div class="seg" role="group" aria-label="Chord shapes">${[['jeff', "Jeff's Library"], ['builtin', 'Built-in Only']].map(([k, l]) => `<button data-lib="${k}" class="${chordLibrary() === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+        <div class="group-f">Jeff's Library puts Jeff's own voicings first in every chord diagram. Built-in Only shows standard shapes.</div>
         <div class="group-h">Scroll speed step</div>
         <div style="padding:0 16px"><div class="seg" role="group" aria-label="Scroll speed step">${[5, 10].map(s => `<button data-step="${s}" class="${step === s ? 'on' : ''}">${s}% per tap</button>`).join('')}</div></div>
         <div class="group-f">Used by the + and − buttons and the stage-mode tap zones.</div>
@@ -44,26 +48,17 @@ export async function render(root) {
   v.addEventListener('click', async e => {
     const th = e.target.closest("[data-thm]");
     if (th) { await db.setSetting('theme', th.dataset.thm); applyTheme(th.dataset.thm); v.querySelectorAll("[data-thm]").forEach(b => b.classList.toggle('on', b === th)); return; }
+    const lb = e.target.closest('[data-lib]');
+    if (lb) { setChordLibrary(lb.dataset.lib); await db.setSetting('chordLib', lb.dataset.lib); v.querySelectorAll('[data-lib]').forEach(b => b.classList.toggle('on', b === lb)); toast(lb.dataset.lib === 'jeff' ? "Using Jeff's chord library" : 'Using built-in chord shapes'); return; }
     const st = e.target.closest('[data-step]');
     if (st) { await db.setSetting('speedStep', Number(st.dataset.step)); v.querySelectorAll('[data-step]').forEach(b => b.classList.toggle('on', b === st)); return; }
     if (e.target.closest('#export')) {
-      const data = await buildExport();
-      const json = JSON.stringify(data);
-      const name = fileName();
-      const file = new File([json], name, { type: 'application/json' });
       try {
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
-          await navigator.share({ files: [file], title: 'Back Pocket Library' });
-        } else {
-          const url = URL.createObjectURL(file);
-          const a = document.createElement('a'); a.href = url; a.download = name; document.body.append(a); a.click(); a.remove();
-          setTimeout(() => URL.revokeObjectURL(url), 5000);
-        }
+        if (!(await sendFile(await buildExport(), fileName(), 'Back Pocket Library'))) return; // they closed the share sheet
         await db.setSetting('lastExport', db.now());
         toast('Library exported');
         render(root);
       } catch (err) {
-        if (err && err.name === 'AbortError') return; // they closed the share sheet
         toast('Export didn’t finish. Try again.');
       }
     }

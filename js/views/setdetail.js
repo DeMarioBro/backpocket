@@ -3,6 +3,7 @@ import * as db from '../db.js';
 import { go } from '../app.js';
 import { esc, icon, sheet, confirmDanger, toast, todayISO } from '../ui.js';
 import { songMeta, byTitle } from './common.js';
+import { buildShare, shareName, sendFile } from '../backup.js';
 
 export async function render(root, [id], query) {
   let set = await db.get('setlists', id);
@@ -18,7 +19,7 @@ export async function render(root, [id], query) {
   function draw() {
     const ids = (set.songIds || []).filter(x => byId.has(x));
     v.innerHTML = `
-      <div class="navbar"><a class="nb" href="#/sets">${icon.back}<span>Set Lists</span></a><span class="spacer"></span><button class="nb${editing ? ' strong' : ''}" id="edit">${editing ? 'Done' : 'Edit'}</button></div>
+      <div class="navbar"><a class="nb" href="#/sets">${icon.back}<span>Set Lists</span></a><span class="spacer"></span>${editing || !ids.length ? '' : `<button class="nb" id="shareset" aria-label="Share this set list">${icon.share}</button>`}<button class="nb${editing ? ' strong' : ''}" id="edit">${editing ? 'Done' : 'Edit'}</button></div>
       <div class="scroll" style="padding-bottom:${ids.length ? 110 : 30}px">
         ${editing ? `<div style="padding:0 16px 10px"><div class="group" style="margin:0">
             <div class="field"><label for="nm">Name</label><input id="nm" value="${esc(set.name)}" placeholder="e.g. Open Mic" autocapitalize="words"></div>
@@ -52,6 +53,13 @@ export async function render(root, [id], query) {
     const d = e.target.closest('[data-del]');
     if (d) { const ids = [...set.songIds]; ids.splice(Number(d.dataset.del), 1); await persist({ songIds: ids }); draw(); return; }
     if (e.target.closest('#add')) { pick(); return; }
+    if (e.target.closest('#shareset')) {
+      try {
+        const songs = (await Promise.all((set.songIds || []).map(id => db.get('songs', id)))).filter(Boolean);
+        if (await sendFile(buildShare({ songs, setlists: [set] }), shareName(set.name), set.name || 'Set list')) toast('Set list shared');
+      } catch (err) { toast('Sharing didn’t finish. Try again.'); }
+      return;
+    }
     if (e.target.closest('#dup')) {
       const t = db.now();
       const copy = { ...set, id: db.uid(), name: set.name + ' (copy)', date: todayISO(), createdAt: t, updatedAt: t };
