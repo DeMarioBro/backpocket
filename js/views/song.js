@@ -7,6 +7,8 @@ import { transposeKey, suggestKeys, chordsIn, parseKey, keyName, isStandardTunin
 import { voicingsFor, diagramSVG } from '../voicings.js';
 import { songHTML, songMeta, byTitle, TAGS } from './common.js';
 import { AutoScroller, pinchZoom, pageSwipe, slideIn, clampSpeed } from './playback.js';
+import { strum } from '../pluck.js';
+import { substitutions, swapChord } from '../subs.js';
 
 const BASE_PX = 17;
 
@@ -127,6 +129,7 @@ export async function render(root, [id], query) {
     root.addEventListener('click', onClick);
     cleanups.push(() => root.removeEventListener('click', onClick));
     async function onClick(e) {
+      if (Date.now() - longPressAt < 700) return; // the long-press already opened substitutions
       const ch = e.target.closest('.ch[data-chord]');
       if (ch) { openChord(ch.dataset.chord, Number(ch.dataset.n) || 0); return; }
       const kb = e.target.closest('[data-key]');
@@ -260,6 +263,7 @@ export async function render(root, [id], query) {
           <div class="dia"><button class="round" data-v="-1" aria-label="Previous shape"${vs.length < 2 ? ' disabled' : ''}>‹</button>${diagramSVG(vs[i].frets, colors)}<button class="round" data-v="1" aria-label="Next shape"${vs.length < 2 ? ' disabled' : ''}>›</button></div>
           <div class="dots">${vs.map((_, k) => `<span class="${k === i ? 'on' : ''}"></span>`).join('')}</div>
           <div class="vlabel">${esc(vs[i].label || `Shape ${i + 1} of ${vs.length}`)}</div>
+          <button class="hear" data-hear aria-label="Hear this shape">${icon.play}<span>Hear it</span></button>
           <button class="btn block ${here ? 'secondary' : ''}" data-here ${here ? 'disabled' : ''}>${here ? '✓ Used Here' : 'Use Here'}</button>
           <button class="btn block secondary" data-every style="margin-top:8px" ${every ? 'disabled' : ''}>${every ? `✓ Every ${esc(name)} Uses This` : `Use for Every ${esc(name)} in This Song`}</button>
           ${song.capo ? `<div class="vlabel" style="margin-top:10px">The shape you play with capo ${song.capo}</div>` : ''}
@@ -269,6 +273,7 @@ export async function render(root, [id], query) {
       s.el.addEventListener('click', async e => {
         const v = e.target.closest('[data-v]');
         if (v) { i = (i + Number(v.dataset.v) + vs.length) % vs.length; drawSheet(); return; }
+        if (e.target.closest('[data-hear]')) { hear(vs[i].frets); return; }
         if (e.target.closest('[data-here]')) {
           const at = { ...(song.voicingAt || {}) };
           if (i === everyIdx()) delete at[slot]; else at[slot] = fk(vs[i]);
@@ -281,6 +286,77 @@ export async function render(root, [id], query) {
         }
       });
     }
+
+    function hear(frets) {
+      if (!strum(frets, { tuning: song.tuning, capo: song.capo || 0 })) toast('This device can\'t play sounds here');
+    }
+
+    // Long-press a chord: try other chords in its place (songwriting mode). Swapping rewrites
+    // the song itself, so it goes into Version History, and Undo is right there in the sheet.
+    function openSubs(name, n) {
+      const cands = substitutions(name);
+      const total = Array.from(body.querySelectorAll('.ch[data-chord]')).filter(b => b.dataset.chord === name).length;
+      let pick = cands[0], vi = 0, undo = null;
+      const cs = getComputedStyle(document.documentElement);
+      const colors = { ink: cs.getPropertyValue('--label').trim(), grid: cs.getPropertyValue('--grid').trim(), dot: cs.getPropertyValue('--chord').trim(), muted: cs.getPropertyValue('--secondary').trim() };
+      const sh = sheet(`<div class="grabber"></div><div class="sheet-h"><h3>Try instead of ${esc(name)}</h3><button class="xbtn" data-close aria-label="Close">${icon.x}</button></div><div class="sheet-b chordsheet" id="ss"></div>`);
+      const draw = () => {
+        const el = sh.el.querySelector('#ss');
+        if (undo) {
+          el.innerHTML = `<div class="swapped">Swapped ${esc(name)} → <b>${esc(undo.to)}</b>${undo.count > 1 ? ` in ${undo.count} spots` : ' here'}.</div>
+            <button class="btn block secondary" data-undo>Undo</button><button class="btn block" data-close2 style="margin-top:8px">Done</button>
+            <div class="group-f" style="padding:10px 4px 0">You can also undo later from Version History in Edit.</div>`;
+          return;
+        }
+        if (!cands.length) { el.innerHTML = `<div class="empty" style="padding:24px">No ideas for ${esc(name)} yet.</div>`; return; }
+        const vs = voicingsFor(pick); vi = Math.min(vi, vs.length - 1);
+        el.innerHTML = `
+          <div class="subchips">${cands.map(c => `<button class="chip small${c === pick ? ' on' : ''}" data-sub="${esc(c)}">${esc(c)}</button>`).join('')}</div>
+          <div class="dia"><button class="round" data-sv="-1" aria-label="Previous shape"${vs.length < 2 ? ' disabled' : ''}>‹</button>${diagramSVG(vs[vi].frets, colors)}<button class="round" data-sv="1" aria-label="Next shape"${vs.length < 2 ? ' disabled' : ''}>›</button></div>
+          <div class="vlabel">${esc(vs[vi].label || `Shape ${vi + 1} of ${vs.length}`)}</div>
+          <div class="hearrow"><button class="hear" data-hearsub aria-label="Hear ${esc(pick)}">${icon.play}<span>${esc(pick)}</span></button><button class="hear" data-hearorig aria-label="Hear ${esc(name)}">${icon.play}<span>${esc(name)}</span></button></div>
+          <button class="btn block" data-swaphere>Swap Here</button>
+          ${total > 1 ? `<button class="btn block secondary" data-swapall style="margin-top:8px">Swap Every ${esc(name)} (${total})</button>` : ''}
+          <div class="group-f" style="padding:10px 4px 0">Swapping changes the song itself. You can undo it.</div>`;
+      };
+      const doSwap = async which => {
+        const prev = { body: song.body, voicingAt: song.voicingAt || {} };
+        const r = swapChord(song, name, which, pick);
+        await save({ voicingAt: r.voicingAt });
+        await saveContent({ body: r.body });
+        undo = { prev, to: pick, count: r.count };
+        drawBody(); drawHead(); draw();
+      };
+      draw();
+      sh.el.addEventListener('click', async e => {
+        const c = e.target.closest('[data-sub]'); if (c) { pick = c.dataset.sub; vi = 0; draw(); hear(voicingsFor(pick)[0].frets); return; }
+        const v = e.target.closest('[data-sv]'); if (v) { const vs = voicingsFor(pick); vi = (vi + Number(v.dataset.sv) + vs.length) % vs.length; draw(); return; }
+        if (e.target.closest('[data-hearsub]')) { hear(voicingsFor(pick)[vi].frets); return; }
+        if (e.target.closest('[data-hearorig]')) { const vo = voicingsFor(name); if (vo.length) hear(vo[0].frets); return; }
+        if (e.target.closest('[data-swaphere]')) { await doSwap(n); return; }
+        if (e.target.closest('[data-swapall]')) { await doSwap('all'); return; }
+        if (e.target.closest('[data-undo]')) { await save({ voicingAt: undo.prev.voicingAt }); await saveContent({ body: undo.prev.body }); undo = null; drawBody(); drawHead(); sh.close(); toast('Swap undone'); return; }
+        if (e.target.closest('[data-close2]')) sh.close();
+      });
+    }
+
+    // Long-press detection on chord pills (hold still ~0.45s).
+    let lp = null, longPressAt = 0;
+    const lpDown = e => {
+      const ch = e.target.closest('.ch[data-chord]'); if (!ch) return;
+      ch.classList.add('pressing');
+      lp = { x: e.clientX, y: e.clientY, ch, t: setTimeout(() => {
+        ch.classList.remove('pressing'); longPressAt = Date.now(); lp = null;
+        openSubs(ch.dataset.chord, Number(ch.dataset.n) || 0);
+      }, 450) };
+    };
+    const lpCancel = () => { if (lp) { clearTimeout(lp.t); lp.ch.classList.remove('pressing'); lp = null; } };
+    const lpMove = e => { if (lp && Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > 8) lpCancel(); };
+    sc.addEventListener('pointerdown', lpDown); sc.addEventListener('pointermove', lpMove);
+    sc.addEventListener('pointerup', lpCancel); sc.addEventListener('pointercancel', lpCancel); sc.addEventListener('scroll', lpCancel, { passive: true });
+    const noMenu = e => { if (e.target.closest('.ch')) e.preventDefault(); };
+    sc.addEventListener('contextmenu', noMenu);
+    cleanups.push(() => { lpCancel(); sc.removeEventListener('pointerdown', lpDown); sc.removeEventListener('pointermove', lpMove); sc.removeEventListener('pointerup', lpCancel); sc.removeEventListener('pointercancel', lpCancel); sc.removeEventListener('scroll', lpCancel); sc.removeEventListener('contextmenu', noMenu); });
 
     // Only stage mode keeps the screen awake; here the phone follows its normal Auto-Lock setting.
     const onMq = () => build();

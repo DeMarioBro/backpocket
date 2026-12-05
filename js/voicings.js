@@ -94,6 +94,9 @@ function movable(rootIdx, quality) {
   return out;
 }
 
+// Names of the chords in Jeff's own library (voicings.json), for substitution ideas.
+export function libraryNames() { return Object.keys(YOURS); }
+
 // All shapes for a chord name, best first. Each: {frets:[6], label}
 export function voicingsFor(name) {
   name = String(name).replace(/\*/g, '');

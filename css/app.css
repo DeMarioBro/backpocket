@@ -116,6 +116,16 @@ a { color: inherit; text-decoration: none; }
 .ln.no-chords .slot { display: none; }
 .ch { margin: 0 0.25em 0 -0.18em; padding: 0.05em 0.3em; border-radius: 6px; background: var(--pill); color: var(--chord); font-family: var(--mono); font-weight: 600; font-size: 0.88em; line-height: 1.25; }
 .ch.own { box-shadow: inset 0 -2px 0 var(--chord); }
+button.ch { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; transition: transform 0.15s ease; }
+button.ch.pressing { transform: scale(1.12); } /* grows while you hold it: long-press opens substitutions */
+.hear { display: inline-flex; align-items: center; gap: 6px; margin: 4px auto 12px; padding: 7px 14px; border-radius: 18px; background: var(--fill); color: var(--tint); font-size: 15px; font-weight: 600; }
+.hear svg { width: 14px; height: 14px; }
+.chordsheet > .hear { display: flex; width: max-content; }
+.hearrow { display: flex; justify-content: center; gap: 10px; }
+.hearrow .hear { margin: 4px 0 12px; }
+.subchips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; padding: 2px 0 14px; }
+.subchips .chip { font-family: var(--mono); }
+.swapped { text-align: center; font-size: 17px; padding: 18px 8px 16px; }
 .lyr { white-space: pre; line-height: 1.4; }
 .tab { margin: 0 0 0.6em; font-family: var(--mono); font-size: 0.82em; line-height: 1.45; overflow-x: auto; white-space: pre; }
 .note { margin: 0 0 0.8em; font-family: var(--sans); font-size: 15px; font-style: italic; color: var(--secondary); line-height: 1.45; }
