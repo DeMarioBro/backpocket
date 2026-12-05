@@ -4,10 +4,15 @@ import { parseTuning, noteIndex } from './theory.js';
 
 const STD = ['E', 'A', 'D', 'G', 'B', 'E'];
 const STD_MIDI = [40, 45, 50, 55, 59, 64]; // E2 A2 D3 G3 B3 E4
-let ctx = null;
+let ctx = null, closeTimer = 0;
 const cache = new Map();
 
+// A fresh audio context for each strum, closed again when the sound has died away. Keeping one
+// open made iPhone treat Back Pocket as a music player (lock-screen controls) and, after the
+// phone was locked, left it 'interrupted' so later strums were silent.
 function audio() {
+  clearTimeout(closeTimer);
+  if (ctx && (ctx.state === 'closed' || ctx.state === 'interrupted')) { try { ctx.close(); } catch (e) { /* already closed */ } ctx = null; }
   if (!ctx) {
     // iPhone: 'playback' lets the sound play even with the ring/silent switch on silent.
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* older iOS */ }
@@ -18,6 +23,17 @@ function audio() {
   if (ctx.state === 'suspended') ctx.resume();
   return ctx;
 }
+function closeSoon(seconds) {
+  clearTimeout(closeTimer);
+  closeTimer = setTimeout(() => {
+    const c = ctx; ctx = null;
+    if (c) c.close().catch(() => {});
+    try { if (navigator.audioSession) navigator.audioSession.type = 'auto'; } catch (e) { /* older iOS */ }
+    try { if (navigator.mediaSession) { navigator.mediaSession.metadata = null; navigator.mediaSession.playbackState = 'none'; } } catch (e) { /* not supported */ }
+  }, seconds * 1000);
+}
+// Locking the phone or leaving the app: let go of audio right away.
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && ctx) closeSoon(0); });
 
 // Each open string's pitch (MIDI number) in a tuning, taking the nearest pitch to standard.
 export function stringMidis(tuning) {
@@ -26,7 +42,7 @@ export function stringMidis(tuning) {
 }
 
 function pluck(ac, freq, seconds = 2.4) {
-  const key = Math.round(freq * 10);
+  const key = ac.sampleRate + ':' + Math.round(freq * 10);
   if (cache.has(key)) return cache.get(key);
   const sr = ac.sampleRate, n = Math.max(2, Math.round(sr / freq)), len = Math.floor(sr * seconds);
   const buf = ac.createBuffer(1, len, sr), out = buf.getChannelData(0);
@@ -63,5 +79,6 @@ export function strum(frets, { tuning = 'Standard', capo = 0 } = {}) {
     src.connect(g); g.connect(master);
     src.start(t0 + k++ * 0.038);
   });
+  closeSoon(0.3 + k * 0.038 + 2.5);
   return true;
 }
