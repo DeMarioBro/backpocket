@@ -54,6 +54,10 @@
     {"name": "F5", "technical": "Fsus2", "frets": [3, 3, 5, "x", "x", "x"], "tuning": "D A D G B E", "songs": ["Dexter and The Moonrocks"], "notes": "Drop D. Notes F C G (1, 5, 9): no 3rd, so technically Fsus2. Low two strings at fret 3, D string at fret 5."},
     {"name": "C5", "frets": ["x", 3, 5, "x", "x", "x"], "tuning": "D A D G B E", "songs": ["Dexter and The Moonrocks"], "notes": "Drop D. Notes C G: A string at fret 3, D string at fret 5, everything else muted."},
     {"name": "Gsus2", "frets": [5, 5, 5, 7, 8, 5], "tuning": "D A D G B E", "songs": ["Dexter and The Moonrocks"], "notes": "Drop D. Notes G D G D G A (1, 5, 9): no 3rd. Index barres fret 5; ring on G at 7, pinky on B at 8."},
-    {"name": "Bbsus2", "frets": ["x", 1, 3, 3, 1, 1], "tuning": "D A D G B E", "songs": ["Dexter and The Moonrocks"], "notes": "Drop D. Notes Bb F Bb C F (1, 5, 9): no 3rd. Index barres fret 1 from A up; ring and pinky on D and G at 3."}
+    {"name": "Bbsus2", "frets": ["x", 1, 3, 3, 1, 1], "tuning": "D A D G B E", "songs": ["Dexter and The Moonrocks"], "notes": "Drop D. Notes Bb F Bb C F (1, 5, 9): no 3rd. Index barres fret 1 from A up; ring and pinky on D and G at 3."},
+    {"name": "Bbmaj9", "frets": [8, 8, 8, 10, 10, 8], "alt": true, "tuning": "D A D G B E", "notes": "Drop D, alternate (Dexter and The Moonrocks). Notes Bb F Bb F A C (1, 5, 7, 9), no 3rd. Index barres fret 8; ring and pinky on G and B at 10."},
+    {"name": "Bbmaj9", "technical": "Bbmaj7 (no 3rd)", "frets": ["x", 1, 3, 2, "x", "x"], "alt": true, "tuning": "D A D G B E", "notes": "Drop D, verse shape (Dexter and The Moonrocks). Notes Bb F A: Bb, 5th, maj7. Keeps F and A on the D and G strings while the bass moves."},
+    {"name": "D5", "technical": "Dm", "frets": [0, "x", 3, 2, "x", "x"], "alt": true, "tuning": "D A D G B E", "notes": "Drop D, verse shape (Dexter and The Moonrocks). Notes D F A: D minor. Same F and A on the D and G strings over an open low D."},
+    {"name": "F5", "technical": "F", "frets": [3, "x", 3, 2, "x", "x"], "alt": true, "tuning": "D A D G B E", "notes": "Drop D, verse shape (Dexter and The Moonrocks). Notes F F A: F major, no 5th. Same F and A on the D and G strings over F in the bass."}
   ]
 }

@@ -282,6 +282,13 @@ export async function render(root, [id], query) {
       const everyIdx = () => Math.max(0, find((song.voicings || {})[name]));
       const hereIdx = () => { if (all) return everyIdx(); const k = find((song.voicingAt || {})[slot]); return k >= 0 ? k : everyIdx(); };
       const overrides = () => Object.keys(song.voicingAt || {}).filter(k => k.startsWith(prefix));
+      // Section-wide picks: the spot's section type ("Verse 1" -> Verse), and every spot of this
+      // chord in a section of that type (all the verses, say), so a shape can cover just those.
+      const secType = el => { const nm = el && el.closest('.sec')?.querySelector('.sec-name'); let t = nm ? nm.textContent.trim() : ''; for (let k = 0; k < 3; k++) t = t.replace(/\s*(\(.*\)|x\s*\d+|\d+\s*x|\d+|[:\-–])\s*$/i, '').trim(); return t; };
+      const spotEl = all ? null : body.querySelector(`.ch[data-chord="${CSS.escape(name)}"][data-n="${n}"]:not([data-all])`);
+      const sType = secType(spotEl);
+      const typeSlots = () => sType ? [...body.querySelectorAll('.ch[data-chord]:not([data-all])')].filter(b => b.dataset.chord === name && secType(b).toLowerCase() === sType.toLowerCase()).map(b => name + '|' + b.dataset.n) : [];
+      const typeSecs = () => new Set([...body.querySelectorAll('.sec')].filter(sec => secType(sec.querySelector('.sec-name')).toLowerCase() === sType.toLowerCase() && [...sec.querySelectorAll('.ch[data-chord]')].some(b => b.dataset.chord === name))).size;
       const differ = () => overrides().filter(k => find(song.voicingAt[k]) !== i);
       let ask = false, i = Math.min(hereIdx(), Math.max(0, vs.length - 1));
       const cs = getComputedStyle(document.documentElement);
@@ -304,6 +311,7 @@ export async function render(root, [id], query) {
           <div class="vlabel">${esc(vs[i].label || `Shape ${i + 1} of ${vs.length}`)}</div>
           <button class="hear" data-hear aria-label="Hear this shape">${icon.play}<span>Hear it</span></button>
           ${all ? '' : `<button class="btn block ${here ? 'secondary' : ''}" data-here ${here ? 'disabled' : ''}>${here ? '✓ Used Here' : 'Use Here'}</button>`}
+          ${!all && sType && typeSecs() > 1 ? (() => { const done = typeSlots().every(k => { const v = (song.voicingAt || {})[k], idx = v != null ? find(v) : -1; return (idx >= 0 ? idx : everyIdx()) === i; }); return `<button class="btn block secondary" data-type style="margin-top:8px" ${done ? 'disabled' : ''}>${done ? `✓ Every ${esc(sType)} Uses This` : `Use in Every ${esc(sType)}`}</button>`; })() : ''}
           ${everyBtns}
           ${song.capo ? `<div class="vlabel" style="margin-top:10px">The shape you play with capo ${song.capo}</div>` : ''}
           ${isStandardTuning(song.tuning) ? '' : (vs[i].tuned ? `<div class="vlabel" style="margin-top:6px">Shape for this song's tuning (${esc(tuningLabel(song.tuning))}).</div>` : `<div class="vlabel" style="margin-top:6px">Shown in standard tuning. This song uses ${esc(tuningLabel(song.tuning))}.</div>`)}`;
@@ -317,6 +325,11 @@ export async function render(root, [id], query) {
           const at = { ...(song.voicingAt || {}) };
           if (i === everyIdx()) delete at[slot]; else at[slot] = fk(vs[i]);
           await save({ voicingAt: at }); drawBody(); drawSheet(); return;
+        }
+        if (e.target.closest('[data-type]')) {
+          const at = { ...(song.voicingAt || {}) };
+          for (const k of typeSlots()) { if (i === everyIdx()) delete at[k]; else at[k] = fk(vs[i]); }
+          await save({ voicingAt: at }); drawBody(); drawSheet(); toast(`Every ${sType} uses this ${name}`); return;
         }
         const keep = e.target.closest('[data-keep]'), replace = e.target.closest('[data-replace]');
         if (e.target.closest('[data-every]') && differ().length) { ask = true; drawSheet(); return; }
