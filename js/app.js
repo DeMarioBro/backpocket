@@ -3,7 +3,7 @@ import * as db from './db.js';
 import { toast } from './ui.js';
 import { setChordLibrary, hasChordLibraryChoice } from './voicings.js';
 
-export const APP_VERSION = '1.0.41';
+export const APP_VERSION = '1.0.42';
 
 const routes = [
   [/^#\/songs$/, () => import('./views/library.js')],

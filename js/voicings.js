@@ -152,11 +152,13 @@ export function voicingsFor(name, { tuning = '', song = '' } = {}) {
   const qualities = [c.quality, q];
   for (const n of names(name)) (OPEN[n] || []).forEach(s => push(toArr(s), ''));
   if (c.bass) {
-    // Slash chord with no stored shape: show the main chord and say which bass note to add.
-    const baseName = c.root + c.quality;
-    const before = results.length;
-    voicingsFor(baseName, { tuning, song }).forEach(v => push(v.frets, (v.label ? v.label + ' · ' : '') + 'add ' + c.bass + ' in the bass'));
-    if (results.length === before) return results;
+    // Slash chord with no stored shape: build it from the main chord's shapes by putting the
+    // bass note on the lowest string that can reach it (F 133211 -> F/A x03211). Only when no
+    // shape can take that bass does it fall back to the main chord with a note to add the bass.
+    const base = voicingsFor(c.root + c.quality, { tuning, song }).filter(v => !v.tuned);
+    const bassIdx = noteIndex(c.bass);
+    base.forEach(v => { const f = withBass(v.frets, bassIdx); if (f) push(f, ''); });
+    base.forEach(v => push(v.frets, (v.label ? v.label + ' · ' : '') + 'add ' + c.bass + ' in the bass'));
     return results;
   }
   // Find the closest shape we know: drop "add" notes, then sus, then extensions.
@@ -170,6 +172,27 @@ export function voicingsFor(name, { tuning = '', song = '' } = {}) {
   movable(rootIdx, qq).sort((a, b) => baseFret(a) - baseFret(b)).forEach(f => push(f, qq !== q ? 'Simplified: ' + c.root + qq : ''));
   void qualities;
   return results;
+}
+
+// Put a bass note under a shape (standard tuning): the lowest string that can play it within
+// the shape's reach gets the note, and every string below it is muted. Null if none can.
+const OPEN_PC = [4, 9, 2, 7, 11, 4];
+function withBass(frets, bassIdx) {
+  const f = frets.map(x => (x === 'x' || x === null || x < 0 ? -1 : Number(x)));
+  const low = f.findIndex(x => x >= 0); if (low < 0) return null;
+  const sounding = f.filter(x => x >= 0), held = sounding.filter(x => x > 0);
+  for (let s = 0; s <= Math.min(low, 2); s++) {
+    for (const fret of [0, ...Array.from({ length: 12 }, (_, i) => i + 1)]) {
+      if ((OPEN_PC.at(s) + fret) % 12 !== bassIdx) continue;
+      const span = [...(s === low ? held.slice(f[low] > 0 ? 1 : 0) : held), ...(fret ? [fret] : [])];
+      if (span.length && Math.max(...span) - Math.min(...span) > 3) continue;
+      if (!fret && span.length && Math.min(...span) > 5) continue; // an open bass under a shape high up the neck
+      if (s === low && fret === f[low]) return null; // already has that bass
+      const out = f.map((x, i) => (i < s ? -1 : i === s ? fret : (i < low ? -1 : x)));
+      return out.map(x => (x < 0 ? 'x' : x));
+    }
+  }
+  return null;
 }
 
 export function baseFret(frets) {
