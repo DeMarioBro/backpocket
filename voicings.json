@@ -32,7 +32,6 @@
     {"name": "Em7", "frets": [0, 2, 2, 0, 3, 0], "fingers": null, "tuning": "E A D G B D", "songs": ["Balance"], "notes": "Balance tuning (high E down to D), high string rings. E B E G D D."},
     {"name": "Asus4", "frets": ["x", 0, 2, 2, 3, 0], "fingers": null, "tuning": "E A D G B D", "songs": ["Balance"], "notes": "Balance tuning (high E down to D), high string rings. A E A D D."},
     {"name": "Bm7", "frets": ["x", 2, 4, 2, 3, 0], "fingers": null, "tuning": "E A D G B D", "songs": ["Balance"], "notes": "Balance tuning (high E down to D), high string rings. B F# A D D."},
-    {"name": "G6add11", "aliases": ["G6(add11)", "G6/11"], "frets": [3, 2, 0, 0, 1, 0], "fingers": null, "songs": ["Coal"], "notes": "G B D G C E: G major plus the 6th (E) and 11th (C). Name unchanged by this shape."},
-    {"name": "F", "label": "C in the bass", "frets": ["x", 3, 3, 2, 1, 1], "fingers": null, "song": "Coal", "notes": "C F A C F: an F chord with C in the bass, technically F/C. Only shows first in Coal."}
+    {"name": "G6add11", "aliases": ["G6(add11)", "G6/11"], "frets": [3, 2, 0, 0, 1, 0], "fingers": null, "songs": ["Coal"], "notes": "G B D G C E: G major plus the 6th (E) and 11th (C). Name unchanged by this shape."}
   ]
 }
