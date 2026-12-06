@@ -53,7 +53,7 @@ export async function render(root, [id], query) {
     const pad = root.querySelector('#pad'), bar = root.querySelector('#bar'), hud = root.querySelector('#hud');
 
     const fontPx = () => BASE_PX * (song.zoom || 1);
-    const applyZoom = () => { body.style.setProperty('--fs', fontPx().toFixed(1) + 'px'); };
+    const applyZoom = () => { body.style.setProperty('--fs', fontPx().toFixed(1) + 'px'); body.style.setProperty('--dz', song.stripZoom || 1); };
     const drawBody = () => { body.innerHTML = songHTML(song); applyZoom(); };
 
     function headHTML(s = song, peek = false, peekIdx = setIdx) {
@@ -181,7 +181,17 @@ export async function render(root, [id], query) {
       }
     }
 
+    // Pinch on the chord diagrams sizes the diagrams (per song, per device, shared with stage mode);
+    // pinch anywhere else sizes the lyrics.
+    const onStrip = e => !!(e.touches[0].target.closest && e.touches[0].target.closest('.stripd'));
     cleanups.push(pinchZoom(sc, {
+      accept: onStrip, min: 0.6, max: 2,
+      get: () => song.stripZoom || 1,
+      set: z => { song.stripZoom = z; body.style.setProperty('--dz', z); showHud(`Chord diagrams ${Math.round(z * 100)}%`); },
+      onEnd: z => save({ stripZoom: z })
+    }));
+    cleanups.push(pinchZoom(sc, {
+      accept: e => !onStrip(e),
       get: () => song.zoom || 1,
       set: z => { song.zoom = z; applyZoom(); showHud(`Text size ${Math.round(z * 100)}%`); },
       onEnd: z => save({ zoom: z })
@@ -196,7 +206,7 @@ export async function render(root, [id], query) {
         const el = document.createElement('div');
         el.className = 'peek'; el.setAttribute('aria-hidden', 'true');
         el.style.left = (dir * 100) + '%';
-        el.innerHTML = `<div class="songscroll"><div class="pk-pad"></div><div class="songbody songtext" style="--fs:${(BASE_PX * (s2.zoom || 1)).toFixed(1)}px">${songHTML(s2)}</div></div>
+        el.innerHTML = `<div class="songscroll"><div class="pk-pad"></div><div class="songbody songtext" style="--fs:${(BASE_PX * (s2.zoom || 1)).toFixed(1)}px;--dz:${s2.stripZoom || 1}">${songHTML(s2)}</div></div>
           <header class="songhead">${headHTML(s2, true, ni)}</header><div class="topstrip"></div><div class="playbar trio">${barHTML(s2, ni)}</div>`;
         slider.append(el);
         requestAnimationFrame(() => { el.querySelector('.pk-pad').style.height = (el.querySelector('.songhead').offsetHeight + 16) + 'px'; });

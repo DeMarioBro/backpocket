@@ -134,11 +134,14 @@ a { color: inherit; text-decoration: none; }
 .striplabel { flex: 1; font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--secondary); }
 .stripseg button { height: 34px; padding: 0 12px; }
 .striptoggle { height: 44px; padding: 0 8px; margin-right: -8px; color: var(--tint); font-size: 15px; }
-.stripd { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
-@container (min-width: 520px) { .stripd { grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 6px; } .stripd .sdn { font-size: 14px; } }
+/* Diagram size follows --dz (pinch on the strip): 1 = 6 across on iPhone. Sizes change smoothly and the row wraps as needed. */
+.stripd { display: flex; flex-wrap: wrap; gap: 4px; }
+.stripd .ch.sd { flex: none; width: calc((100% - 20px) / 6 * var(--dz, 1)); }
+.stripd .sdn { font-size: clamp(10px, calc(12px * var(--dz, 1)), 20px); }
+@container (min-width: 520px) { .stripd { gap: 6px; } .stripd .ch.sd { width: calc(74px * var(--dz, 1)); } .stripd .sdn { font-size: clamp(11px, calc(14px * var(--dz, 1)), 22px); } }
 .ch.sd { margin: 0; padding: 4px 0 2px; border-radius: 10px; background: var(--grouped); display: flex; flex-direction: column; align-items: center; min-width: 0; font-size: inherit; line-height: 1; }
 .sdn { font-family: var(--mono); font-weight: 600; font-size: 12px; color: var(--chord); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; line-height: 18px; }
-.sdy { font-family: var(--sans); font-size: 9px; font-weight: 600; color: var(--chord); line-height: 13px; min-height: 13px; }
+.sdy { font-family: var(--sans); font-size: clamp(9px, calc(9px * var(--dz, 1)), 14px); font-weight: 600; color: var(--chord); line-height: 1.4; min-height: 1.4em; }
 .sdq { font-size: 20px; color: var(--secondary); padding: 20px 0; }
 svg.mini { width: 100%; height: auto; display: block; overflow: visible; }
 svg.mini line { stroke: var(--grid); stroke-width: 2; }
@@ -332,6 +335,7 @@ button.ch.pressing { transform: scale(1.12); } /* grows while you hold it: long-
 .flag .grow { flex: 1; font-size: 15px; line-height: 1.35; }
 .flag input { margin-top: 8px; width: 100%; height: 36px; border: 0; border-radius: 8px; background: var(--fill); padding: 0 10px; outline: none; }
 .preview { margin: 0 16px; padding: 14px 16px; border-radius: 12px; background: var(--card); }
+.infobox { margin: 0 16px 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 12px; background: var(--pill); font-size: 14px; line-height: 1.4; }
 .warnbox { margin: 18px 16px 0; display: flex; gap: 10px; padding: 12px 14px; border-radius: 12px; background: rgba(255,159,10,0.14); font-size: 13px; line-height: 1.4; }
 .radio { display: flex; gap: 12px; align-items: flex-start; padding: 12px 16px; width: 100%; text-align: left; border-bottom: 0.5px solid var(--sep); }
 .radio:last-child { border-bottom: 0; }

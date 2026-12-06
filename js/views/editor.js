@@ -4,7 +4,7 @@ import * as db from '../db.js';
 import { go } from '../app.js';
 import { esc, icon, sheet, dialog, confirmDanger, toast, fmtDate } from '../ui.js';
 import { parseBody, serializeBody, splitLine, joinLine } from '../chordpro.js';
-import { chordsIn, parseKey, keyName, parseChord } from '../theory.js';
+import { chordsIn, parseKey, keyName, parseChord, transposeChord, transposeKey, prefersFlats } from '../theory.js';
 import { importText } from '../importer.js';
 import { TAGS, rememberScroll, takeScroll, scrollFraction } from './common.js';
 
@@ -14,7 +14,7 @@ export async function render(root, params) {
   const isNew = !params.length || !params[0];
   const original = isNew ? db.newSong() : await db.get('songs', params[0]);
   if (!original) { go('#/songs', { replace: true }); return; }
-  const draft = { title: original.title, artist: original.artist, key: original.key, tuning: original.tuning || 'Standard', tags: [...(original.tags || [])], body: original.body || '' };
+  const draft = { title: original.title, artist: original.artist, key: original.key, tuning: original.tuning || 'Standard', tags: [...(original.tags || [])], body: original.body || '', transpose: original.transpose || 0 };
   let capo = original.capo || 0;
   const startJSON = JSON.stringify(draft);
   let mode = isNew || !draft.body.trim() ? 'text' : 'chords';
@@ -171,16 +171,39 @@ export async function render(root, params) {
     return words.map(w => `<span class="eword">${w}</span>`).join('');
   }
 
+  // The editor shows chords as written; the song view applies the song's transpose. Say so, and
+  // offer to write the transposed chords into the song (which resets transpose to 0).
+  function transposeNoteHTML() {
+    const t = draft.transpose || 0;
+    if (!t) return '';
+    const flats = prefersFlats(draft.key, t, chordsIn(draft.body));
+    const first = chordsIn(draft.body)[0];
+    const eg = first ? ` (${esc(first)}&nbsp;→&nbsp;${esc(transposeChord(first, t, flats))})` : '';
+    return `<div class="infobox" role="note"><div style="flex-basis:100%">Song view plays these chords ${t > 0 ? 'up' : 'down'} ${Math.abs(t)} ${Math.abs(t) === 1 ? 'half step' : 'half steps'}${eg}. Here they're shown as written.</div><button class="chip on" id="bake" style="height:36px;font-size:14px;font-weight:600">Write In Transposed Chords</button></div>`;
+  }
+  function bakeTranspose() {
+    const t = draft.transpose || 0;
+    if (!t) return;
+    if (mode === 'text') fromText();
+    pushUndo();
+    const flats = prefersFlats(draft.key, t, chordsIn(draft.body));
+    draft.body = draft.body.replace(/\[([^\]\n]+)\]/g, (m, c) => (parseChord(c) ? `[${transposeChord(c, t, flats)}]` : m));
+    if (draft.key) draft.key = transposeKey(draft.key, t);
+    draft.transpose = 0;
+    sel = null; draw();
+    toast('Chords written in. Transpose is now 0.');
+  }
+
   function draw() {
     root.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
     root.querySelector('#undo').disabled = !undo.length;
     if (mode === 'text') {
-      sc.innerHTML = `${metaHTML()}${detailsHTML()}<div style="padding:16px 16px 8px;font-size:13px;color:var(--secondary);line-height:1.4">Type or paste lyrics. Chords above the lyrics are converted automatically when you switch to <b>Chords</b>. Put chords in brackets like [G] to place them inline.</div>
+      sc.innerHTML = `${transposeNoteHTML()}${metaHTML()}${detailsHTML()}<div style="padding:16px 16px 8px;font-size:13px;color:var(--secondary);line-height:1.4">Type or paste lyrics. Chords above the lyrics are converted automatically when you switch to <b>Chords</b>. Put chords in brackets like [G] to place them inline.</div>
         <div style="padding:0 16px"><textarea class="raw" id="raw" spellcheck="false" autocapitalize="sentences" placeholder="{comment: Verse 1}&#10;[G]First line of the [D]song">${esc(draft.body)}</textarea></div>${bottomHTML()}`;
       bar.innerHTML = '';
       requestAnimationFrame(fitRaw);
     } else {
-      sc.innerHTML = `${metaHTML()}${detailsHTML()}<div class="edlines" style="padding:8px 20px 20px;--fs:${(17 * (original.zoom || 1)).toFixed(1)}px">${linesHTML()}</div>
+      sc.innerHTML = `${transposeNoteHTML()}${metaHTML()}${detailsHTML()}<div class="edlines" style="padding:8px 20px 20px;--fs:${(17 * (original.zoom || 1)).toFixed(1)}px">${linesHTML()}</div>
         <div style="padding:0 20px 6px;font-size:13px;color:var(--secondary);line-height:1.4">Tap a letter to add a chord. Tap a chord to select it, then drag it, nudge it, or pick a new one below.</div>${bottomHTML()}`;
       drawBar();
     }
@@ -252,6 +275,7 @@ export async function render(root, params) {
     if (e.target.id === 'raw') keepCaretVisible();
     const m = e.target.closest('[data-mode]');
     if (m && m.dataset.mode !== mode) { if (mode === 'text') fromText(); mode = m.dataset.mode; sel = null; draw(); if (mode === 'text') { const t = root.querySelector('#raw'); if (t) { t.addEventListener('focus', () => setTimeout(keepCaretVisible, 300), { once: true }); } } return; }
+    if (e.target.closest('#bake')) { bakeTranspose(); return; }
     const cp = e.target.closest('[data-cap]');
     if (cp) { capo = Math.max(0, Math.min(11, capo + Number(cp.dataset.cap))); const v = root.querySelector('#capov'); if (v) v.textContent = capo || 'None'; return; }
     const tg = e.target.closest('[data-tag]');
@@ -377,7 +401,10 @@ export async function render(root, params) {
     if (mode === 'text') fromText();
     const song = { ...original, ...draft, title: draft.title.trim() || 'Untitled', artist: draft.artist.trim() };
     let saved = await db.saveSong(song);
-    if (capo !== (original.capo || 0)) saved = (await db.saveSettings(saved.id, { capo })) || saved;
+    const set = {};
+    if (capo !== (original.capo || 0)) set.capo = capo;
+    if ((draft.transpose || 0) !== (original.transpose || 0)) set.transpose = draft.transpose;
+    if (Object.keys(set).length) saved = (await db.saveSettings(saved.id, set)) || saved;
     rememberScroll(saved.id, scrollFraction(sc));
     go(`#/song/${saved.id}`, { replace: true });
   }

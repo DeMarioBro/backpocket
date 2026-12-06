@@ -1,6 +1,6 @@
 // Songs: search, tag and favorite filters, a sort menu, and the list (one column on every device).
 import * as db from '../db.js';
-import { esc, icon, sheet, isTablet, fmtDate, todayISO } from '../ui.js';
+import { esc, icon, sheet, fmtDate } from '../ui.js';
 import { TAGS, songMeta } from './common.js';
 
 const ui = { q: '', tag: 'All' };
@@ -21,9 +21,7 @@ function sortSongs(list, sort) {
 }
 
 export async function render(root) {
-  const [songs, sets] = await Promise.all([db.getAll('songs'), db.getAll('setlists')]);
-  const today = todayISO();
-  const next = sets.filter(s => (s.date || '') >= today).sort((a, b) => (a.date < b.date ? -1 : 1))[0];
+  const songs = await db.getAll('songs');
 
   root.innerHTML = `
     <div class="view">
@@ -36,7 +34,6 @@ export async function render(root) {
         <h1 class="largetitle">Songs</h1>
         <label class="search">${icon.search}<span class="sr">Search songs</span><input id="q" type="search" placeholder="Search songs or artists" value="${esc(ui.q)}" autocomplete="off" autocorrect="off"></label>
         <div class="chips" id="chips"></div>
-        ${next && isTablet() ? `<a class="upnext" href="#/set/${esc(next.id)}"><div class="datebox"><small>${esc(fmtDate(next.date, { month: 'short' }).toUpperCase())}</small><b>${esc(fmtDate(next.date, { day: 'numeric' }))}</b></div><div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:600;color:var(--secondary)">UP NEXT</div><div style="font-size:19px;font-weight:600">${esc(next.name)}</div><div style="font-size:15px;color:var(--secondary)">${(next.songIds || []).length} songs</div></div><span class="chip on small">Open</span></a>` : ''}
         <div id="list"></div>
       </div></div>
     </div>`;

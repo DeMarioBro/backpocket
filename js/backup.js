@@ -67,7 +67,7 @@ const SETTINGS = ['transpose', 'capo', 'voicings', 'voicingAt', 'favorite'];
 // Zoom and scroll speed belong to each device (bigger text on the iPad, say). A backup or merge
 // never moves them from one device to another. They are still in the file, so restoring a
 // backup on the same kind of device (iPhone to iPhone, iPad to iPad) brings them back.
-export const DEVICE_LOCAL = ['zoom', 'speed'];
+export const DEVICE_LOCAL = ['zoom', 'speed', 'stripZoom']; // stripZoom has no default: songs without one stay unchanged
 const DEFAULTS = { zoom: 1, speed: 100 };
 const fromThisDevice = incoming => !!incoming.from && incoming.from === deviceName();
 function keepLocal(song, local) {

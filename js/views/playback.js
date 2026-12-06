@@ -63,18 +63,28 @@ export class AutoScroller {
 }
 
 // Two-finger pinch changes the text size. onZoom(z) live; onEnd(z) when fingers lift.
-export function pinchZoom(el, { get, set, onEnd, min = 0.7, max = 2.2 }) {
-  let start = null;
+// accept(e): optional, decides from the first finger whether this pinch is ours (so the chord
+// strip and the lyrics can each have their own pinch on the same scroller).
+export function pinchZoom(el, { get, set, onEnd, min = 0.7, max = 2.2, accept }) {
+  let start = null, raf = 0, pending = null;
   const dist = e => Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
-  const ts = e => { if (e.touches.length === 2) { start = { d: dist(e), z: get() }; } };
+  const ts = e => { if (e.touches.length === 2 && (!accept || accept(e))) { start = { d: dist(e), z: get() }; } };
   const tm = e => {
     if (e.touches.length === 2 && start) {
       e.preventDefault();
-      const z = Math.max(min, Math.min(max, start.z * dist(e) / start.d));
-      set(Math.round(z * 100) / 100);
+      // One update per frame, so the page redraws smoothly instead of on every touch event.
+      pending = Math.round(Math.max(min, Math.min(max, start.z * dist(e) / start.d)) * 100) / 100;
+      if (!raf) raf = requestAnimationFrame(() => { raf = 0; if (pending != null) { set(pending); pending = null; } });
     }
   };
-  const te = e => { if (start && e.touches.length < 2) { start = null; onEnd && onEnd(get()); } };
+  const te = e => {
+    if (start && e.touches.length < 2) {
+      start = null;
+      if (raf) { cancelAnimationFrame(raf); raf = 0; }
+      if (pending != null) { set(pending); pending = null; }
+      onEnd && onEnd(get());
+    }
+  };
   el.addEventListener('touchstart', ts, { passive: true });
   el.addEventListener('touchmove', tm, { passive: false });
   el.addEventListener('touchend', te, { passive: true });
