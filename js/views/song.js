@@ -245,7 +245,7 @@ export async function render(root, [id], query) {
     // appears) or for every time it appears in the song. Picks are saved by fret
     // pattern, so they survive changes to the order of shapes in voicings.json.
     function openChord(name, n = 0) {
-      const vs = voicingsFor(name, { tuning: song.tuning });
+      const vs = voicingsFor(name, { tuning: song.tuning, song: song.title });
       const fk = v => v.frets.join(',');
       const slot = name + '|' + n, prefix = name + '|';
       const find = v => {
@@ -300,7 +300,7 @@ export async function render(root, [id], query) {
     // Long-press a chord: try other chords in its place (songwriting mode). Swapping rewrites
     // the song itself, so it goes into Version History, and Undo is right there in the sheet.
     function openSubs(name, n) {
-      const cands = substitutions(name, song.tuning);
+      const cands = substitutions(name, song.tuning, song.title);
       const total = Array.from(body.querySelectorAll('.ch[data-chord]')).filter(b => b.dataset.chord === name).length;
       let pick = cands[0], vi = 0, undo = null;
       const cs = getComputedStyle(document.documentElement);
@@ -315,7 +315,7 @@ export async function render(root, [id], query) {
           return;
         }
         if (!cands.length) { el.innerHTML = `<div class="empty" style="padding:24px">No ideas for ${esc(name)} yet.</div>`; return; }
-        const vs = voicingsFor(pick, { tuning: song.tuning }); vi = Math.min(vi, vs.length - 1);
+        const vs = voicingsFor(pick, { tuning: song.tuning, song: song.title }); vi = Math.min(vi, vs.length - 1);
         el.innerHTML = `
           <div class="subchips">${cands.map(c => `<button class="chip small${c === pick ? ' on' : ''}" data-sub="${esc(c)}">${esc(c)}</button>`).join('')}</div>
           <div class="dia"><button class="round" data-sv="-1" aria-label="Previous shape"${vs.length < 2 ? ' disabled' : ''}>‹</button>${diagramSVG(vs[vi].frets, colors)}<button class="round" data-sv="1" aria-label="Next shape"${vs.length < 2 ? ' disabled' : ''}>›</button></div>
@@ -335,10 +335,10 @@ export async function render(root, [id], query) {
       };
       draw();
       sh.el.addEventListener('click', async e => {
-        const c = e.target.closest('[data-sub]'); if (c) { pick = c.dataset.sub; vi = 0; draw(); hear(voicingsFor(pick, { tuning: song.tuning })[0].frets); return; }
-        const v = e.target.closest('[data-sv]'); if (v) { const vs = voicingsFor(pick, { tuning: song.tuning }); vi = (vi + Number(v.dataset.sv) + vs.length) % vs.length; draw(); return; }
-        if (e.target.closest('[data-hearsub]')) { hear(voicingsFor(pick, { tuning: song.tuning })[vi].frets); return; }
-        if (e.target.closest('[data-hearorig]')) { const vo = voicingsFor(name, { tuning: song.tuning }); if (vo.length) hear(vo[0].frets); return; }
+        const c = e.target.closest('[data-sub]'); if (c) { pick = c.dataset.sub; vi = 0; draw(); hear(voicingsFor(pick, { tuning: song.tuning, song: song.title })[0].frets); return; }
+        const v = e.target.closest('[data-sv]'); if (v) { const vs = voicingsFor(pick, { tuning: song.tuning, song: song.title }); vi = (vi + Number(v.dataset.sv) + vs.length) % vs.length; draw(); return; }
+        if (e.target.closest('[data-hearsub]')) { hear(voicingsFor(pick, { tuning: song.tuning, song: song.title })[vi].frets); return; }
+        if (e.target.closest('[data-hearorig]')) { const vo = voicingsFor(name, { tuning: song.tuning, song: song.title }); if (vo.length) hear(vo[0].frets); return; }
         if (e.target.closest('[data-swaphere]')) { await doSwap(n); return; }
         if (e.target.closest('[data-swapall]')) { await doSwap('all'); return; }
         if (e.target.closest('[data-undo]')) { await save({ voicingAt: undo.prev.voicingAt }); await saveContent({ body: undo.prev.body }); undo = null; drawBody(); drawHead(); sh.close(); toast('Swap undone'); return; }
