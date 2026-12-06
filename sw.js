@@ -1,6 +1,6 @@
 // Back Pocket service worker: keeps the app working offline and updates it
 // the next time it's opened with an internet connection.
-const VERSION = 'bp-2f093a8a48';
+const VERSION = 'bp-364330839f';
 const FILES = [
   './',
   'css/app.css',
