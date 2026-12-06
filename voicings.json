@@ -48,6 +48,12 @@
     {"name": "C/G", "frets": [3, 3, 2, "x", "x", "x"], "alt": true, "songs": ["Hit The Wall"], "notes": "Notes G C E: C major with G in the bass, low strings only."},
     {"name": "G", "frets": [3, 2, 0, "x", "x", "x"], "alt": true, "songs": ["Hit The Wall"], "notes": "Notes G B D: G major on the low three strings."},
     {"name": "Em", "frets": [0, 7, 5, 4, "x", "x"], "alt": true, "songs": ["Hit The Wall"], "notes": "Notes E E G B: Em on the low four strings."},
-    {"name": "Dadd11/A", "frets": [5, 5, 4, 0, "x", "x"], "alt": true, "songs": ["Hit The Wall"], "notes": "Notes A D F# G: D with an added 11th (G), A in the bass."}
+    {"name": "Dadd11/A", "frets": [5, 5, 4, 0, "x", "x"], "alt": true, "songs": ["Hit The Wall"], "notes": "Notes A D F# G: D with an added 11th (G), A in the bass."},
+    {"name": "Bbmaj9", "frets": ["x", 1, 3, 2, 1, "x"], "tuning": "D A D G B E", "songs": ["Dexter and The Moonrocks"], "notes": "Drop D. Notes Bb F A C (1, 5, 7, 9), no 3rd. Index barres fret 1 on A to B; ring on D at 3, middle on G at 2."},
+    {"name": "D5", "frets": [0, 0, 0, 2, "x", "x"], "tuning": "D A D G B E", "songs": ["Dexter and The Moonrocks"], "notes": "Drop D. Notes D A D A: open low three strings plus G string at fret 2."},
+    {"name": "F5", "technical": "Fsus2", "frets": [3, 3, 5, "x", "x", "x"], "tuning": "D A D G B E", "songs": ["Dexter and The Moonrocks"], "notes": "Drop D. Notes F C G (1, 5, 9): no 3rd, so technically Fsus2. Low two strings at fret 3, D string at fret 5."},
+    {"name": "C5", "frets": ["x", 3, 5, "x", "x", "x"], "tuning": "D A D G B E", "songs": ["Dexter and The Moonrocks"], "notes": "Drop D. Notes C G: A string at fret 3, D string at fret 5, everything else muted."},
+    {"name": "Gsus2", "frets": [5, 5, 5, 7, 8, 5], "tuning": "D A D G B E", "songs": ["Dexter and The Moonrocks"], "notes": "Drop D. Notes G D G D G A (1, 5, 9): no 3rd. Index barres fret 5; ring on G at 7, pinky on B at 8."},
+    {"name": "Bbsus2", "frets": ["x", 1, 3, 3, 1, 1], "tuning": "D A D G B E", "songs": ["Dexter and The Moonrocks"], "notes": "Drop D. Notes Bb F Bb C F (1, 5, 9): no 3rd. Index barres fret 1 from A up; ring and pinky on D and G at 3."}
   ]
 }
