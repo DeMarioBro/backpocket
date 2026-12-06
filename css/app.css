@@ -140,11 +140,12 @@ a { color: inherit; text-decoration: none; }
 .sdn { font-family: var(--mono); font-weight: 600; font-size: 12px; color: var(--chord); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; line-height: 18px; }
 .sdy { font-family: var(--sans); font-size: 9px; font-weight: 600; color: var(--chord); line-height: 13px; min-height: 13px; }
 .sdq { font-size: 20px; color: var(--secondary); padding: 20px 0; }
-svg.mini { width: 100%; height: auto; display: block; }
+svg.mini { width: 100%; height: auto; display: block; overflow: visible; }
 svg.mini line { stroke: var(--grid); stroke-width: 2; }
 svg.mini .nut, svg.mini .dot { fill: var(--label); }
 svg.mini .op { fill: none; stroke: var(--secondary); stroke-width: 2; }
 svg.mini text { fill: var(--secondary); font-family: var(--sans); font-size: 17px; }
+svg.mini text.fr { font-size: 27px; font-weight: 700; }
 .strip .ch { margin: 0; font-size: 1.06em; padding: 0.3em 0.62em; border-radius: 8px; line-height: 1.2; }
 /* No text selection or copy bubble in the song view and pop-up panels (long-press would grab text) */
 .songview, .sheet, .stage { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -270,7 +271,7 @@ button.ch.pressing { transform: scale(1.12); } /* grows while you hold it: long-
 .toast { position: fixed; left: 50%; bottom: calc(90px + var(--safe-bottom)); transform: translateX(-50%); z-index: 60; padding: 10px 16px; border-radius: 999px; background: rgba(60,60,67,0.92); color: #fff; font-size: 15px; font-weight: 500; pointer-events: none; max-width: 90%; text-align: center; }
 
 /* Chord sheet */
-.chordsheet .dia { display: flex; align-items: center; justify-content: center; gap: 22px; margin: 4px 0 8px; }
+.chordsheet .dia { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 4px 0 8px; }
 .round { width: 44px; height: 44px; border-radius: 50%; background: var(--fill); color: var(--tint); font-size: 22px; display: flex; align-items: center; justify-content: center; flex: none; }
 .round[disabled] { opacity: 0.35; }
 .dots { display: flex; justify-content: center; gap: 6px; margin-bottom: 12px; }
@@ -353,7 +354,7 @@ button.ch.pressing { transform: scale(1.12); } /* grows while you hold it: long-
 .chordcard { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px 10px; min-width: 0; border-radius: 14px; background: var(--card); text-align: center; transition: transform 0.12s ease; }
 :root[data-theme="light"] .chordcard { background: #F3F1EC; }
 .chordcard.played { transform: scale(0.96); }
-.chordcard svg { width: 100%; max-width: 120px; height: auto; overflow: visible; }
+.chordcard svg { width: 100%; max-width: 156px; height: auto; overflow: visible; }
 .cc-name { font-family: var(--mono); font-weight: 700; font-size: 17px; color: var(--chord); }
 .cc-frets { font-family: var(--mono); font-size: 13px; color: var(--secondary); }
 .cc-tag { font-size: 11px; color: var(--secondary); background: var(--fill); border-radius: 8px; padding: 1px 7px; margin-top: 3px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
