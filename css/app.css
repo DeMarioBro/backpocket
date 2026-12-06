@@ -137,12 +137,12 @@ a { color: inherit; text-decoration: none; }
 /* Diagram size follows --dz (pinch on the strip). The 0.7375 keeps each grid the same size it was
    before the pictures were trimmed (118/160), so songs already sized look the same. Full rows run from
    the lyrics' left edge to the right edge (space-between); zero-height fillers keep the last row in line.
-   .auto = a new song: exactly 5 across on iPhone, the default size below on iPad. */
+   .auto = a new song: starts at this device's new-song size (below): 128% on iPhone, 120% on iPad. */
 .stripd { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 8px; row-gap: 0; }
 .stripd .ch.sd, .stripd .sdf { flex: none; width: calc((100% - 20px) / 6 * 0.7375 * var(--dz, 1)); }
 .stripd .ch.sd { margin-bottom: 8px; }
 .stripd .sdf { height: 0; }
-.stripd.auto .ch.sd, .stripd.auto .sdf { width: calc((100% - 32px) / 5); }
+.stripd.auto .ch.sd, .stripd.auto .sdf { width: calc((100% - 20px) / 6 * 0.7375 * var(--dz-iphone-new)); }
 .stripd .sdn { font-size: clamp(10px, calc(12px * var(--dz, 1)), 20px); }
 @container (min-width: 520px) {
   .stripd { column-gap: 10px; }
@@ -150,7 +150,7 @@ a { color: inherit; text-decoration: none; }
   .stripd.auto .ch.sd, .stripd.auto .sdf { width: calc(54.6px * var(--dz-ipad-new)); }
   .stripd .sdn { font-size: clamp(11px, calc(14px * var(--dz, 1)), 22px); }
 }
-:root { --dz-ipad-new: 1.2; } /* iPad size for new songs: 120%, the size Jeff set on Wouldn't Come Back */
+:root { --dz-iphone-new: 1.28; --dz-ipad-new: 1.2; } /* new-song diagram sizes: iPhone 128%, iPad 120% (the Wouldn't Come Back size) */
 .ch.sd { margin: 0; padding: 4px 0 2px; border-radius: 10px; background: transparent; display: flex; flex-direction: column; align-items: center; min-width: 0; font-size: inherit; line-height: 1; }
 .sdn { font-family: var(--mono); font-weight: 600; font-size: 12px; color: var(--chord); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: calc(100% + 8px); line-height: 18px; }
 .sdy { font-family: var(--sans); font-size: clamp(9px, calc(9px * var(--dz, 1)), 14px); font-weight: 600; color: var(--chord); line-height: 1.4; min-height: 1.4em; }
