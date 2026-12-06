@@ -42,6 +42,13 @@ export async function render(root, params) {
   const offs = [];
   const on = (type, fn) => { root.addEventListener(type, fn); offs.push(() => root.removeEventListener(type, fn)); };
 
+  // Text mode: the text box grows to fit the whole song (no scrolling inside it), and while the
+  // keyboard is up the page gets extra room at the bottom, so the last lines can scroll above it.
+  const fitRaw = () => { const t = root.querySelector('#raw'); if (t) { t.style.height = 'auto'; t.style.height = (t.scrollHeight + 4) + 'px'; } };
+  const vv = window.visualViewport;
+  const onKeyboard = () => { const kb = vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0; sc.style.paddingBottom = kb ? (kb + 24) + 'px' : ''; };
+  if (vv) { vv.addEventListener('resize', onKeyboard); vv.addEventListener('scroll', onKeyboard); offs.push(() => { vv.removeEventListener('resize', onKeyboard); vv.removeEventListener('scroll', onKeyboard); }); }
+
   // Flat list of editable lines across sections.
   let sections = [], lines = [];
   const reparse = () => {
@@ -136,6 +143,7 @@ export async function render(root, params) {
       sc.innerHTML = `${metaHTML()}${detailsHTML()}<div style="padding:16px 16px 8px;font-size:13px;color:var(--secondary);line-height:1.4">Type or paste lyrics. Chords above the lyrics are converted automatically when you switch to <b>Chords</b>. Put chords in brackets like [G] to place them inline.</div>
         <div style="padding:0 16px"><textarea class="raw" id="raw" spellcheck="false" autocapitalize="sentences" placeholder="{comment: Verse 1}&#10;[G]First line of the [D]song">${esc(draft.body)}</textarea></div>${bottomHTML()}`;
       bar.innerHTML = '';
+      requestAnimationFrame(fitRaw);
     } else {
       sc.innerHTML = `${metaHTML()}${detailsHTML()}<div class="edlines" style="padding:8px 20px 20px;--fs:${(17 * (original.zoom || 1)).toFixed(1)}px">${linesHTML()}</div>
         <div style="padding:0 20px 6px;font-size:13px;color:var(--secondary);line-height:1.4">Tap a letter to add a chord. Tap a chord to select it, then drag it, nudge it, or pick a new one below.</div>${bottomHTML()}`;
@@ -184,7 +192,7 @@ export async function render(root, params) {
 
   on('input', onInput);
   function onInput(e) {
-    if (e.target.id === 'raw') { if (!onInput.pushed) { pushUndo(); onInput.pushed = true; } draft.body = e.target.value; root.querySelector('#undo').disabled = !undo.length; }
+    if (e.target.id === 'raw') { if (!onInput.pushed) { pushUndo(); onInput.pushed = true; } draft.body = e.target.value; root.querySelector('#undo').disabled = !undo.length; fitRaw(); }
     if (e.target.id === 'ti') draft.title = e.target.value;
     if (e.target.id === 'ar') draft.artist = e.target.value;
     if (e.target.id === 'tu') draft.tuning = e.target.value;
