@@ -28,7 +28,7 @@ function songShape(song, name) {
   const vs = voicingsFor(name, { tuning: song.tuning, song: song.title });
   if (!vs.length) return null;
   const p = (song.voicings || {})[name];
-  let i = typeof p === 'number' ? Math.min(p, vs.length - 1) : p != null ? vs.findIndex(v => v.frets.join(',') === p) : 0;
+  let i = typeof p === 'number' ? Math.min(p, vs.length - 1) : p != null ? vs.findIndex(v => v.frets.join(',') === p || (v.std && v.std.join(',') === p)) : 0;
   return vs[Math.max(0, i)];
 }
 export function rememberScroll(id, frac) { if (id != null) scrollFracs.set(id, frac); }

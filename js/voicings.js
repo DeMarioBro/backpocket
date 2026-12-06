@@ -1,4 +1,4 @@
-// Back Pocket — guitar chord shapes (standard tuning).
+// Back Pocket — guitar chord shapes. Built in standard tuning, then fitted to the song's tuning.
 // Frets are listed low E to high E; 'x' = muted, 0 = open.
 
 import { noteIndex, parseChord, noteName, parseTuning, tuningString } from './theory.js';
@@ -129,6 +129,51 @@ export function libraryNames(tuning = '', song = '') {
 
 // All shapes for a chord name, best first. Each: {frets:[6], label}
 export function voicingsFor(name, { tuning = '', song = '' } = {}) {
+  const std = standardVoicings(name, { tuning, song });
+  const tk = tuningKey(tuning);
+  if (!tk) return std;
+  // A song in another tuning: shapes saved for it stay as they are; every standard shape is
+  // re-fretted to play the same notes in this tuning (Drop D: low string up 2 frets), with open
+  // low strings added where they ring a chord tone and put the root in the bass (D -> 000232).
+  const c = parseChord(String(name).replace(/\*/g, ''));
+  const bassPc = c ? noteIndex(c.bass || c.root) : -1;
+  const out = [], seen = new Set();
+  for (const v of std) {
+    const f = v.tuned ? v.frets : fitTuning(v.frets, tk, bassPc);
+    if (!f) continue;
+    const k = f.join(','); if (seen.has(k)) continue; seen.add(k);
+    out.push(v.tuned ? v : { ...v, frets: f, tuned: true, std: v.frets });
+  }
+  return out;
+}
+
+// Semitones each open string sits from standard (nearest way round): Drop D -> [-2,0,0,0,0,0].
+function tuningOffsets(tk) {
+  const t = parseTuning(tk); if (!t) return null;
+  return t.map((n, i) => ((((noteIndex(n) - OPEN_PC[i]) % 12) + 18) % 12) - 6);
+}
+function fitTuning(frets, tk, bassPc) {
+  const d = tuningOffsets(tk); if (!d) return null;
+  const f0 = frets.map(x => (x === 'x' || x === null || x < 0 ? -1 : Number(x)));
+  const pcs = new Set(f0.map((x, i) => (x >= 0 ? (OPEN_PC[i] + x) % 12 : -1)).filter(x => x >= 0));
+  // Same pitches in the new tuning; a string that can't reach its note is muted.
+  let f = f0.map((x, i) => (x < 0 ? -1 : x - d[i] >= 0 && x - d[i] <= 15 ? x - d[i] : -1));
+  const span = a => { const h = a.filter(x => x > 0); return h.length ? Math.max(...h) - Math.min(...h) : 0; };
+  if (span(f) > 4) f = f.map((x, i) => (d[i] && x > 0 && span(f) > 4 ? -1 : x));
+  if (span(f) > 4) return null;
+  // Open strings below the shape that ring a chord tone, if that puts the root (or slash bass) at the bottom.
+  const low = f.findIndex(x => x >= 0);
+  if (low > 0) {
+    const g = [...f];
+    for (let i = low - 1; i >= 0; i--) { const pc = (OPEN_PC[i] + d[i] + 120) % 12; if (!pcs.has(pc)) break; g[i] = 0; }
+    const lo = g.findIndex(x => x >= 0);
+    if (lo < low && (OPEN_PC[lo] + d[lo] + 120) % 12 === bassPc) f = g;
+  }
+  if (f.filter(x => x >= 0).length < 3) return null;
+  return f.map(x => (x < 0 ? 'x' : x));
+}
+
+function standardVoicings(name, { tuning = '', song = '' } = {}) {
   const tk = tuningKey(tuning), sk = songKey(song);
   name = String(name).replace(/\*/g, '');
   const c = parseChord(name);
@@ -161,7 +206,7 @@ export function voicingsFor(name, { tuning = '', song = '' } = {}) {
     // Slash chord with no stored shape: build it from the main chord's shapes by putting the
     // bass note on the lowest string that can reach it (F 133211 -> F/A x03211). Only when no
     // shape can take that bass does it fall back to the main chord with a note to add the bass.
-    const base = voicingsFor(c.root + c.quality, { tuning, song }).filter(v => !v.tuned);
+    const base = standardVoicings(c.root + c.quality, { tuning, song }).filter(v => !v.tuned);
     const bassIdx = noteIndex(c.bass);
     base.forEach(v => { const f = withBass(v.frets, bassIdx); if (f) push(f, ''); });
     base.forEach(v => push(v.frets, (v.label ? v.label + ' · ' : '') + 'add ' + c.bass + ' in the bass'));

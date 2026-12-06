@@ -255,7 +255,7 @@ export async function render(root, [id], query) {
         sh.el.querySelector('#tb').innerHTML = `
           <div class="chips" style="padding:0 0 12px;flex-wrap:wrap">${TUNING_PRESETS.map(([n, v]) => `<button class="chip small${v === cur ? ' on' : ''}" data-preset="${esc(v)}">${esc(n)}</button>`).join('')}</div>
           <div class="group" style="margin:0">${notes.map((n, i) => `<div class="field"><span class="k">${esc(stringName(5 - i))}</span><b style="flex:1;text-align:right;font-family:var(--mono)">${esc(notes[5 - i])}</b><span class="stepper"><button data-str="${5 - i}" data-d="-1" aria-label="Tune ${esc(stringName(5 - i))} down">−</button><i></i><button data-str="${5 - i}" data-d="1" aria-label="Tune ${esc(stringName(5 - i))} up">+</button></span></div>`).join('')}</div>
-          <div class="group-f" style="padding-left:4px">${esc(tuningLabel(cur))} · low to high: ${esc(cur)}. Chord diagrams still show standard-tuning shapes.</div>`;
+          <div class="group-f" style="padding-left:4px">${esc(tuningLabel(cur))} · low to high: ${esc(cur)}. Chord diagrams follow this tuning.</div>`;
       };
       draw();
       sh.el.addEventListener('click', async e => {
@@ -277,7 +277,7 @@ export async function render(root, [id], query) {
       const find = v => {
         if (v == null) return -1;
         if (typeof v === 'number') return Math.min(v, vs.length - 1); // picks saved before 1.0.22
-        return vs.findIndex(x => fk(x) === v);
+        return vs.findIndex(x => fk(x) === v || (x.std && x.std.join(',') === v)); // std: a pick saved before shapes followed the tuning
       };
       const everyIdx = () => Math.max(0, find((song.voicings || {})[name]));
       const hereIdx = () => { if (all) return everyIdx(); const k = find((song.voicingAt || {})[slot]); return k >= 0 ? k : everyIdx(); };
