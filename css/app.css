@@ -252,7 +252,7 @@ button.ch.pressing { transform: scale(1.12); } /* grows while you hold it: long-
 .stage { position: absolute; inset: 0; overflow: hidden; background: var(--bg); color: var(--label); } /* follows light/dark like the rest of the app */
 .stage .songscroll { touch-action: pan-y; }
 .stage .songbody { padding-top: calc(var(--safe-top) + 40px); }
-.stage .songbody .stinfo { position: static; margin: 0 0 2.6em; padding-right: 56px; font-family: var(--sans); } /* an extra line of space before the first section */
+.stage .songbody .stinfo { position: static; margin: 0 0 3.9em; padding-right: 56px; font-family: var(--sans); } /* an extra line of space before the first section */
 .stage .stinfo .sttitle { display: block; font-size: 30px; font-weight: 700; line-height: 1.15; color: var(--label); } /* same as the song view title */
 .stage .stinfo .startist { display: block; font-size: 15px; font-weight: 400; color: var(--secondary); margin-top: 2px; }
 .stage .stinfo .stmeta { display: block; font-size: 15px; font-weight: 600; color: var(--secondary); margin-top: 6px; }
@@ -315,13 +315,15 @@ button.ch.pressing { transform: scale(1.12); } /* grows while you hold it: long-
 @media (min-width: 700px) { .largetitle { padding-left: 32px; } .search { margin: 0 32px; } .chips { padding-left: 32px; } }
 
 /* My Chords */
-.jump { display: flex; gap: 6px; padding: 4px 16px 6px; flex-wrap: wrap; }
-.jump a { min-width: 34px; height: 30px; display: inline-flex; align-items: center; justify-content: center; border-radius: 15px; background: var(--fill); color: var(--tint); font-weight: 600; text-decoration: none; font-size: 15px; }
-.chordgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; padding: 0 16px; }
-.chordcard { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 6px 12px; border-radius: 14px; background: var(--card); text-align: center; transition: transform 0.12s ease; }
+.jump { display: flex; gap: 6px; padding: 4px 16px 10px; flex-wrap: wrap; flex: none; }
+.jump button { min-width: 38px; height: 32px; padding: 0 10px; display: inline-flex; align-items: center; justify-content: center; border-radius: 16px; background: var(--fill); color: var(--tint); font-weight: 600; font-size: 15px; }
+.jump button.on { background: var(--tint); color: #fff; }
+.chordgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 0 12px; } /* 3 per row on iPhone */
+@media (min-width: 744px) { .chordgrid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; padding: 0 16px; } }
+.chordcard { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px 10px; min-width: 0; border-radius: 14px; background: var(--card); text-align: center; transition: transform 0.12s ease; }
 :root[data-theme="light"] .chordcard { background: #F3F1EC; }
 .chordcard.played { transform: scale(0.96); }
-.chordcard svg { width: 120px; height: auto; overflow: visible; }
+.chordcard svg { width: 100%; max-width: 120px; height: auto; overflow: visible; }
 .cc-name { font-family: var(--mono); font-weight: 700; font-size: 17px; color: var(--chord); }
 .cc-frets { font-family: var(--mono); font-size: 13px; color: var(--secondary); }
 .cc-tag { font-size: 11px; color: var(--secondary); background: var(--fill); border-radius: 8px; padding: 1px 7px; margin-top: 3px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
