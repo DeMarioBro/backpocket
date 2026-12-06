@@ -35,8 +35,9 @@ export function songHTML(song, { tappable = true } = {}) {
       if (it.type === 'note') { out.push(`<p class="note">${esc(it.text)}</p>`); continue; }
       const lay = layoutLine(it.text, map);
       out.push(`<div class="ln${lay.chordOnly ? ' chords-only' : ''}${lay.hasChords ? '' : ' no-chords'}">`);
-      for (const w of lay.words) {
-        out.push(w.marker ? '<span class="wd marker">' : '<span class="wd">');
+      lay.words.forEach((w, wi) => {
+        const pad = lay.tail && wi === lay.words.length - 1 ? ` style="padding-right:${lay.tail}em"` : '';
+        out.push(w.marker ? `<span class="wd marker"${pad}>` : `<span class="wd"${pad}>`);
         for (const p of w.parts) {
           let chord = '';
           if (p.chord && tappable) {
@@ -47,7 +48,7 @@ export function songHTML(song, { tappable = true } = {}) {
           out.push(`<span class="pt${p.chord && !p.fit && !lay.chordOnly ? ' hang' : ''}"><span class="slot">${chord}</span>${p.text ? `<span class="lyr">${esc(p.text)}</span>` : ''}</span>`);
         }
         out.push('</span>');
-      }
+      });
       out.push('</div>');
     }
     out.push('</div>');

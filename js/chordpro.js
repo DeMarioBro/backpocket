@@ -101,11 +101,15 @@ export function layoutLine(text, mapChord) {
   // as long as it doesn't run into the next chord (or off the end of the line). Only then does
   // its part get 'fit' and take the chord's full width. Mono letters are ~0.6em; a chord label
   // is ~0.53em a letter plus ~0.65em of padding.
+  // The last chord always hangs; if it runs past the end of the lyric, the line gets that much
+  // padding at its end (tail, in em) rather than a gap in the middle.
   const withChord = words.flatMap(w => w.parts).filter(pt => pt.chord);
+  let tail = 0;
   withChord.forEach((pt, k) => {
     const next = withChord[k + 1];
-    const room = (next ? next.pos : Math.max(lyric.length, pt.pos + 1)) - pt.pos;
-    if (pt.chord.length * 0.53 + 0.65 > room * 0.6 - (next ? 0.1 : 0)) pt.fit = true;
+    const need = pt.chord.length * 0.53 + 0.65;
+    if (next) { if (need > (next.pos - pt.pos) * 0.6 - 0.1) pt.fit = true; }
+    else tail = Math.max(0, need - (Math.max(lyric.length, pt.pos + 1) - pt.pos) * 0.6);
   });
-  return { chordOnly: false, hasChords, words };
+  return { chordOnly: false, hasChords, words, tail: Math.round(tail * 100) / 100 };
 }
