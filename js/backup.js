@@ -67,12 +67,15 @@ const SETTINGS = ['transpose', 'capo', 'voicings', 'voicingAt', 'favorite'];
 // Zoom and scroll speed belong to each device (bigger text on the iPad, say). A backup or merge
 // never moves them from one device to another. They are still in the file, so restoring a
 // backup on the same kind of device (iPhone to iPhone, iPad to iPad) brings them back.
-export const DEVICE_LOCAL = ['zoom', 'speed', 'stripZoom']; // stripZoom has no default: songs without one stay unchanged
-const DEFAULTS = { zoom: 1, speed: 100 };
+export const DEVICE_LOCAL = ['zoom', 'speed', 'stripZoom'];
+// A song new to this device starts at these. stripZoom 'auto' = this device's size for new songs.
+// A song already on this device keeps its own value, and an older song with no stripZoom stays that way.
+const DEFAULTS = { zoom: 1, speed: 100, stripZoom: 'auto' };
+const localValue = (l, k) => l[k] ?? (k === 'stripZoom' ? undefined : DEFAULTS[k]);
 const fromThisDevice = incoming => !!incoming.from && incoming.from === deviceName();
 function keepLocal(song, local) {
   const out = { ...song };
-  for (const k of DEVICE_LOCAL) out[k] = local ? (local[k] ?? DEFAULTS[k]) : DEFAULTS[k];
+  for (const k of DEVICE_LOCAL) out[k] = local ? localValue(local, k) : DEFAULTS[k];
   return out;
 }
 
@@ -111,7 +114,7 @@ export function mergeRecords(local, incoming) {
     const merged = { ...contentWinner };
     for (const k of SETTINGS) if (settingsWinner[k] !== undefined) merged[k] = settingsWinner[k];
     merged.settingsAt = settingsWinner.settingsAt || merged.settingsAt;
-    for (const k of DEVICE_LOCAL) merged[k] = l[k] ?? DEFAULTS[k]; // this device's zoom and speed stay
+    for (const k of DEVICE_LOCAL) merged[k] = localValue(l, k); // this device's zoom, speed and diagram size stay
     if (t(s.updatedAt) !== t(l.updatedAt)) history.push({ songId: s.id, savedAt: db.now(), version: db.snapshot(loser), note: 'Replaced by a newer version during import' });
     if (JSON.stringify(merged) !== JSON.stringify(l)) songs.push(merged);
   }

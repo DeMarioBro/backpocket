@@ -218,7 +218,7 @@ export function diagramSVG(frets, colors) {
   for (let s = 0; s < 6; s++) parts.push(`<line x1="${x0 + s * sx}" y1="${y0}" x2="${x0 + s * sx}" y2="${y0 + rows * sy}" stroke="${colors.grid}" stroke-width="1.2"/>`);
   for (let r = 0; r <= rows; r++) parts.push(`<line x1="${x0}" y1="${y0 + r * sy}" x2="${x0 + 5 * sx}" y2="${y0 + r * sy}" stroke="${colors.grid}" stroke-width="1.2"/>`);
   if (base === 1) parts.push(`<rect x="${x0 - 1}" y="${y0 - 4}" width="${5 * sx + 2}" height="5" rx="1" fill="${colors.ink}"/>`);
-  else parts.push(`<text x="${x0 + 5 * sx + 13}" y="${y0 + sy / 2 + 6}" font-size="16" font-weight="600" fill="${colors.muted}" font-family="-apple-system,system-ui,sans-serif">${base}fr</text>`);
+  else parts.push(`<text x="${x0 + 5 * sx + 13}" y="${y0 + sy / 2 + 6}" font-size="14.5" fill="${colors.muted}" font-family="-apple-system,system-ui,sans-serif">${base}fr</text>`);
   frets.forEach((v, s) => {
     const x = x0 + s * sx;
     if (v === 'x') parts.push(`<text x="${x}" y="${y0 - 9}" font-size="12" text-anchor="middle" fill="${colors.muted}" font-family="-apple-system,system-ui,sans-serif">×</text>`);
@@ -234,11 +234,13 @@ export function miniDiagramSVG(frets) {
   const f = frets.map(v => (v === 'x' || v === null || v < 0 ? 'x' : Number(v)));
   const base = baseFret(f);
   // Equal room both sides of the grid, so the fret number sits clear of the dots.
-  const L = 30, x = s => L + s * 20, out = ['<svg class="mini" viewBox="0 0 160 160" aria-hidden="true">'];
+  // The picture is trimmed to the outer dots (x 21-139), so the grid lines up with the lyrics;
+  // the fret number sits just past the right edge and is allowed to overflow.
+  const L = 30, x = s => L + s * 20, out = ['<svg class="mini" viewBox="21 0 118 160" aria-hidden="true">'];
   for (let s = 0; s < 6; s++) out.push(`<line x1="${x(s)}" y1="26" x2="${x(s)}" y2="146"/>`);
   for (let r = base === 1 ? 1 : 0; r <= 5; r++) out.push(`<line x1="${L}" y1="${26 + r * 24}" x2="${L + 100}" y2="${26 + r * 24}"/>`);
   if (base === 1) out.push(`<rect class="nut" x="${L - 2}" y="21" width="104" height="7" rx="1.5"/>`);
-  else out.push(`<text class="fr" x="${L + 113}" y="48">${base}</text>`);
+  else out.push(`<text class="fr" x="${L + 111}" y="47">${base}</text>`);
   f.forEach((v, s) => {
     if (v === 'x') out.push(`<text class="mx" x="${x(s)}" y="17" text-anchor="middle">×</text>`);
     else if (v === 0) out.push(`<circle class="op" cx="${x(s)}" cy="11" r="5.5"/>`);

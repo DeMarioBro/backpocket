@@ -16,6 +16,8 @@ const scrollFracs = new Map();
 // device only, so it never travels with a song or a backup file.
 const pref = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
 const setPref = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } };
+// A song's diagram size as a number for --dz ('auto' and missing both read as 1; 'auto' is drawn by CSS).
+export const stripDz = s => (typeof s.stripZoom === 'number' ? s.stripZoom : 1);
 export const stripMode = () => (pref('bp-strip', 'diagrams') === 'names' ? 'names' : 'diagrams');
 export const stripHidden = () => pref('bp-strip-hidden', '') === '1';
 export function setStripMode(m) { setPref('bp-strip', m === 'names' ? 'names' : 'diagrams'); }
@@ -96,10 +98,10 @@ function stripHTML(song, order, tappable) {
   const attrs = c => (tappable ? ` data-chord="${esc(c)}" data-all="1"` : '');
   const items = mode === 'names'
     ? `<div class="strip">${order.map(c => `<${tag} class="ch"${attrs(c)}>${esc(c)}</${tag}>`).join('')}</div>`
-    : `<div class="stripd">${order.map(c => {
+    : `<div class="stripd${song.stripZoom === 'auto' ? ' auto' : ''}">${order.map(c => {
         const v = songShape(song, c), yours = v && /^Your voicing/.test(v.label || '');
         return `<${tag} class="ch sd"${attrs(c)} aria-label="${esc(c)}${yours ? ', your voicing' : ''}"><span class="sdn">${esc(c)}</span>${v ? miniDiagramSVG(v.frets) : '<span class="sdq">?</span>'}<span class="sdy">${yours ? 'Yours' : ''}</span></${tag}>`;
-      }).join('')}</div>`;
+      }).join('')}${'<i class="sdf" aria-hidden="true"></i>'.repeat(10)}</div>`; // zero-height fillers keep the last row lined up with the rows above
   return `<div class="stripwrap">${head}${items}</div>`;
 }
 

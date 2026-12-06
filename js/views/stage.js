@@ -3,7 +3,7 @@
 import * as db from '../db.js';
 import { go } from '../app.js';
 import { esc, icon } from '../ui.js';
-import { songHTML } from './common.js';
+import { songHTML, stripDz } from './common.js';
 import { AutoScroller, pinchZoom, keepAwake, pageSwipe, clampSpeed } from './playback.js';
 import { isStandardTuning, tuningLabel } from '../theory.js';
 
@@ -33,7 +33,7 @@ export async function render(root, [id], query) {
   const fontPx = () => BASE_PX * (song.zoom || 1);
   // The title, capo and tuning line sits at the top of the song and scrolls away with it.
   body.innerHTML = `<div class="stinfo">${info(song, setIdx)}</div>` + songHTML(song, { tappable: false });
-  body.style.setProperty('--fs', fontPx() + 'px'); body.style.setProperty('--dz', song.stripZoom || 1);
+  body.style.setProperty('--fs', fontPx() + 'px'); body.style.setProperty('--dz', stripDz(song));
 
   let hudT;
   const showHud = (ic, big, small) => {
@@ -73,7 +73,7 @@ export async function render(root, [id], query) {
     const s2 = await db.get('songs', setIds[ni]); if (!s2) return;
     const el = document.createElement('div');
     el.className = 'peek'; el.setAttribute('aria-hidden', 'true'); el.style.left = (dir * 100) + '%';
-    el.innerHTML = `<div class="songscroll"><div class="songbody songtext" style="--fs:${(BASE_PX * (s2.zoom || 1)).toFixed(1)}px;--dz:${s2.stripZoom || 1}"><div class="stinfo">${info(s2, ni)}</div>${songHTML(s2, { tappable: false })}</div></div>`;
+    el.innerHTML = `<div class="songscroll"><div class="songbody songtext" style="--fs:${(BASE_PX * (s2.zoom || 1)).toFixed(1)}px;--dz:${stripDz(s2)}"><div class="stinfo">${info(s2, ni)}</div>${songHTML(s2, { tappable: false })}</div></div>`;
     slider.append(el);
   };
   if (set) { peek(1); peek(-1); }

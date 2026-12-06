@@ -5,7 +5,7 @@ import { go } from '../app.js';
 import { esc, icon, sheet, toast, isLandscapeTablet } from '../ui.js';
 import { transposeKey, suggestKeys, chordsIn, parseKey, keyName, isStandardTuning, tuningLabel, parseTuning, tuningString, TUNING_PRESETS, stringName, shiftNote } from '../theory.js';
 import { voicingsFor, diagramSVG } from '../voicings.js';
-import { songHTML, songMeta, byTitle, TAGS, rememberScroll, takeScroll, scrollFraction, setStripMode, setStripHidden, stripHidden } from './common.js';
+import { songHTML, songMeta, byTitle, TAGS, rememberScroll, takeScroll, scrollFraction, setStripMode, setStripHidden, stripHidden, stripDz } from './common.js';
 import { AutoScroller, pinchZoom, pageSwipe, slideIn, clampSpeed } from './playback.js';
 import { strum } from '../pluck.js';
 import { substitutions, swapChord } from '../subs.js';
@@ -53,7 +53,7 @@ export async function render(root, [id], query) {
     const pad = root.querySelector('#pad'), bar = root.querySelector('#bar'), hud = root.querySelector('#hud');
 
     const fontPx = () => BASE_PX * (song.zoom || 1);
-    const applyZoom = () => { body.style.setProperty('--fs', fontPx().toFixed(1) + 'px'); body.style.setProperty('--dz', song.stripZoom || 1); };
+    const applyZoom = () => { body.style.setProperty('--fs', fontPx().toFixed(1) + 'px'); body.style.setProperty('--dz', stripDz(song)); };
     const drawBody = () => { body.innerHTML = songHTML(song); applyZoom(); };
 
     function headHTML(s = song, peek = false, peekIdx = setIdx) {
@@ -131,8 +131,10 @@ export async function render(root, [id], query) {
 
     root.addEventListener('click', onClick);
     cleanups.push(() => root.removeEventListener('click', onClick));
+    let pinchAt = 0; // last moment two fingers were down: taps right after a pinch are ignored
     async function onClick(e) {
       if (Date.now() - longPressAt < 700) return; // the long-press already opened substitutions
+      if (Date.now() - pinchAt < 700) return; // a pinch just ended: its fingers aren't a tap
       if (e.target.closest('a.nb[href^="#/edit/"]')) { const sc2 = root.querySelector('#sc'); if (sc2) rememberScroll(song.id, scrollFraction(sc2)); return; }
       const sm = e.target.closest('[data-stripmode]');
       if (sm) { setStripMode(sm.dataset.stripmode); drawBody(); return; }
@@ -183,18 +185,25 @@ export async function render(root, [id], query) {
 
     // Pinch on the chord diagrams sizes the diagrams (per song, per device, shared with stage mode);
     // pinch anywhere else sizes the lyrics.
+    // A new song's 'auto' size, as the number a pinch starts from (diagram width / width at 100%).
+    const autoDz = () => {
+      const st = body.querySelector('.stripd'), cell = st && st.querySelector('.ch.sd');
+      if (!st || !cell) return 1;
+      const W = st.clientWidth, unit = W >= 520 ? 54.6 : (W - 20) / 6 * 0.7375;
+      return Math.round(cell.getBoundingClientRect().width / unit * 100) / 100;
+    };
     const onStrip = e => !!(e.touches[0].target.closest && e.touches[0].target.closest('.stripd'));
     cleanups.push(pinchZoom(sc, {
-      accept: onStrip, min: 0.6, max: 2,
-      get: () => song.stripZoom || 1,
-      set: z => { song.stripZoom = z; body.style.setProperty('--dz', z); showHud(`Chord diagrams ${Math.round(z * 100)}%`); },
-      onEnd: z => save({ stripZoom: z })
+      accept: onStrip, min: 0.6, max: 3,
+      get: () => (typeof song.stripZoom === 'number' ? song.stripZoom : autoDz()),
+      set: z => { pinchAt = Date.now(); lpCancel(); song.stripZoom = z; body.querySelectorAll('.stripd.auto').forEach(el => el.classList.remove('auto')); body.style.setProperty('--dz', z); showHud(`Chord diagrams ${Math.round(z * 100)}%`); },
+      onEnd: z => { pinchAt = Date.now(); save({ stripZoom: z }); }
     }));
     cleanups.push(pinchZoom(sc, {
       accept: e => !onStrip(e),
       get: () => song.zoom || 1,
-      set: z => { song.zoom = z; applyZoom(); showHud(`Text size ${Math.round(z * 100)}%`); },
-      onEnd: z => save({ zoom: z })
+      set: z => { pinchAt = Date.now(); lpCancel(); song.zoom = z; applyZoom(); showHud(`Text size ${Math.round(z * 100)}%`); },
+      onEnd: z => { pinchAt = Date.now(); save({ zoom: z }); }
     }));
 
     // Set lists: the neighbouring songs are drawn just off-screen, so a swipe reveals them.
@@ -206,7 +215,7 @@ export async function render(root, [id], query) {
         const el = document.createElement('div');
         el.className = 'peek'; el.setAttribute('aria-hidden', 'true');
         el.style.left = (dir * 100) + '%';
-        el.innerHTML = `<div class="songscroll"><div class="pk-pad"></div><div class="songbody songtext" style="--fs:${(BASE_PX * (s2.zoom || 1)).toFixed(1)}px;--dz:${s2.stripZoom || 1}">${songHTML(s2)}</div></div>
+        el.innerHTML = `<div class="songscroll"><div class="pk-pad"></div><div class="songbody songtext" style="--fs:${(BASE_PX * (s2.zoom || 1)).toFixed(1)}px;--dz:${stripDz(s2)}">${songHTML(s2)}</div></div>
           <header class="songhead">${headHTML(s2, true, ni)}</header><div class="topstrip"></div><div class="playbar trio">${barHTML(s2, ni)}</div>`;
         slider.append(el);
         requestAnimationFrame(() => { el.querySelector('.pk-pad').style.height = (el.querySelector('.songhead').offsetHeight + 16) + 'px'; });
@@ -391,6 +400,8 @@ export async function render(root, [id], query) {
     // Long-press detection on chord pills (hold still ~0.45s).
     let lp = null, longPressAt = 0;
     const lpDown = e => {
+      if (lp) { lpCancel(); pinchAt = Date.now(); return; } // a second finger means a pinch, not a press
+      if (Date.now() - pinchAt < 700) return;
       const ch = e.target.closest('.ch[data-chord]'); if (!ch) return;
       ch.classList.add('pressing');
       lp = { x: e.clientX, y: e.clientY, ch, t: setTimeout(() => {
