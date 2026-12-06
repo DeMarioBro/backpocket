@@ -3,7 +3,7 @@ import * as db from './db.js';
 import { toast } from './ui.js';
 import { setChordLibrary, hasChordLibraryChoice } from './voicings.js';
 
-export const APP_VERSION = '1.0.33';
+export const APP_VERSION = '1.0.34';
 
 const routes = [
   [/^#\/songs$/, () => import('./views/library.js')],
@@ -15,6 +15,7 @@ const routes = [
   [/^#\/sets$/, () => import('./views/sets.js')],
   [/^#\/set\/([^/?]+)$/, () => import('./views/setdetail.js')],
   [/^#\/backup$/, () => import('./views/backup.js')],
+  [/^#\/chords$/, () => import('./views/chords.js')],
   [/^#\/import$/, () => import('./views/importfile.js')]
 ];
 const TABS = { songs: /^#\/songs/, sets: /^#\/sets?(\/|$)/, paste: /^#\/paste/ };

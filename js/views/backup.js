@@ -3,7 +3,7 @@ import * as db from '../db.js';
 import { go, state, applyTheme, APP_VERSION } from '../app.js';
 import { esc, icon, toast, fmtDate } from '../ui.js';
 import { buildExport, fileName, parseFile, deviceName, sendFile } from '../backup.js';
-import { chordLibrary, setChordLibrary } from '../voicings.js';
+import { chordLibrary, setChordLibrary, libraryEntries } from '../voicings.js';
 
 export async function render(root) {
   const [songs, sets, lastExport, theme, step] = await Promise.all([
@@ -34,6 +34,8 @@ export async function render(root) {
         <div class="warnbox">${icon.warn}<div>Songs are stored only on ${esc(devLabel)}. Removing Back Pocket from your Home Screen deletes them, so export regularly.</div></div>
         <div class="group-h">Appearance</div>
         <div style="padding:0 16px"><div class="seg" role="group" aria-label="Appearance">${['auto', 'light', 'dark'].map(t => `<button data-thm="${t}" class="${theme === t ? 'on' : ''}">${t === 'auto' ? 'Match Phone' : t[0].toUpperCase() + t.slice(1)}</button>`).join('')}</div></div>
+        <div class="group-h">Chords</div>
+        <div class="group"><a class="row" href="#/chords"><span class="body"><span class="grow t">My Chords</span><span class="d">${libraryEntries().length}</span>${icon.chev}</span></a></div>
         <div class="group-h">Chord shapes</div>
         <div style="padding:0 16px"><div class="seg" role="group" aria-label="Chord shapes">${[['jeff', "Jeff's Library"], ['builtin', 'Built-in Only']].map(([k, l]) => `<button data-lib="${k}" class="${chordLibrary() === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
         <div class="group-f">Jeff's Library puts Jeff's own voicings first in every chord diagram. Built-in Only shows standard shapes.</div>

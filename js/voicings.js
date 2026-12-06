@@ -31,10 +31,10 @@ const songKey = t => String(t || '').trim().toLowerCase();
 // Tunings compare as a plain "E A D G B D" string; Standard is ''.
 export function tuningKey(t) { const n = parseTuning(t); const k = n ? tuningString(n) : ''; return k === 'Standard' || k === 'E A D G B E' ? '' : k; }
 
-let YOURS = BUILTIN;
+let YOURS = BUILTIN, ENTRIES = null;
 try {
   const res = await fetch(new URL('../voicings.json', import.meta.url), { cache: 'no-cache' });
-  if (res.ok) { const data = await res.json(); const lib = fromLibrary(data); if (Object.keys(lib).length) { YOURS = lib; PRIMARY = (data.voicings || []).filter(v => v && v.name).map(v => ({ name: v.name, tuning: v.tuning ? tuningKey(v.tuning) : '', song: v.song ? songKey(v.song) : '' })); } }
+  if (res.ok) { const data = await res.json(); const lib = fromLibrary(data); if (Object.keys(lib).length) { YOURS = lib; ENTRIES = (data.voicings || []).filter(v => v && v.name && Array.isArray(v.frets) && v.frets.length === 6); PRIMARY = (data.voicings || []).filter(v => v && v.name).map(v => ({ name: v.name, tuning: v.tuning ? tuningKey(v.tuning) : '', song: v.song ? songKey(v.song) : '' })); } }
 } catch (e) { /* offline with nothing cached: keep the built-in copy */ }
 
 // Common open and first-position shapes.
@@ -100,6 +100,12 @@ function movable(rootIdx, quality) {
   add(E_SHAPES[quality], (rootIdx - 4 + 12) % 12);
   add(A_SHAPES[quality], (rootIdx - 9 + 12) % 12);
   return out;
+}
+
+// Every shape in Jeff's library (voicings.json) as written, for the My Chords screen.
+export function libraryEntries() {
+  if (ENTRIES) return ENTRIES;
+  return Object.entries(YOURS).flatMap(([name, list]) => list.map(v => ({ name, frets: v.frets || v, label: v.label || '' })));
 }
 
 // Names of the chords in Jeff's own library (voicings.json), for substitution ideas.

@@ -1,6 +1,6 @@
 // Back Pocket service worker: keeps the app working offline and updates it
 // the next time it's opened with an internet connection.
-const VERSION = 'bp-38191e972a';
+const VERSION = 'bp-c9a85b7266';
 const FILES = [
   './',
   'css/app.css',
@@ -19,6 +19,7 @@ const FILES = [
   'js/ugshortcut.js',
   'js/ui.js',
   'js/views/backup.js',
+  'js/views/chords.js',
   'js/views/common.js',
   'js/views/editor.js',
   'js/views/importfile.js',
