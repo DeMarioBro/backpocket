@@ -59,7 +59,7 @@ export function swapChord(song, from, n, to) {
   const body = walk(song.body, w => {
     if (map(w) !== from) return w;
     seen++;
-    return n === 'all' || seen === n ? written : w;
+    return n === 'all' || seen === n || (n instanceof Set && n.has(seen)) ? written : w;
   });
   const after = chordSpots({ ...song, body });
   // Carry per-spot shape picks across: same spot, same chord name -> keep the pick.
@@ -69,5 +69,5 @@ export function swapChord(song, from, n, to) {
     const v = old[nm + '|' + bi[p]];
     if (v != null && after[p] === nm) at[nm + '|' + ai[p]] = v;
   });
-  return { body, voicingAt: at, count: n === 'all' ? before.filter(x => x === from).length : 1 };
+  return { body, voicingAt: at, count: n === 'all' ? before.filter(x => x === from).length : n instanceof Set ? n.size : 1 };
 }

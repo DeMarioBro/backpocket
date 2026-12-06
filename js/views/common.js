@@ -23,10 +23,11 @@ export function chordMapper(song) {
 }
 
 // The song's words and chords as HTML. Chords are tappable buttons.
-export function songHTML(song, { tappable = true } = {}) {
+export function songHTML(song, { tappable = true, strip = true } = {}) {
   const map = chordMapper(song);
   const out = [];
   const count = {}, picked = song.voicingAt || {}; // the nth time each chord appears, for per-spot shapes
+  const order = []; // every chord in the song, in order of first appearance, for the chord strip
   for (const sec of parseBody(song.body)) {
     out.push('<div class="sec">');
     if (sec.name) out.push(`<div class="sec-name">${esc(sec.name)}</div>`);
@@ -40,6 +41,7 @@ export function songHTML(song, { tappable = true } = {}) {
         out.push(w.marker ? `<span class="wd marker"${pad}>` : `<span class="wd"${pad}>`);
         for (const p of w.parts) {
           let chord = '';
+          if (p.chord && !order.includes(p.chord)) order.push(p.chord);
           if (p.chord && tappable) {
             const n = count[p.chord] = (count[p.chord] ?? -1) + 1;
             const own = picked[p.chord + '|' + n] != null;
@@ -54,6 +56,10 @@ export function songHTML(song, { tappable = true } = {}) {
     out.push('</div>');
   }
   if (!out.length) out.push('<div class="empty">This song has no words or chords yet. Tap Edit to add them.</div>');
+  // Chord strip: each chord once, above the song. Its picks and swaps apply to the whole song.
+  if (strip && order.length) out.unshift(`<div class="strip" aria-label="Chords in this song">${order.map(c => tappable
+    ? `<button class="ch" data-chord="${esc(c)}" data-all="1">${esc(c)}</button>`
+    : `<span class="ch">${esc(c)}</span>`).join('')}</div>`);
   return out.join('');
 }
 

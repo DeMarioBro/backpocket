@@ -133,7 +133,7 @@ export async function render(root, [id], query) {
     async function onClick(e) {
       if (Date.now() - longPressAt < 700) return; // the long-press already opened substitutions
       const ch = e.target.closest('.ch[data-chord]');
-      if (ch) { openChord(ch.dataset.chord, Number(ch.dataset.n) || 0); return; }
+      if (ch) { openChord(ch.dataset.chord, Number(ch.dataset.n) || 0, !!ch.dataset.all); return; }
       const kb = e.target.closest('[data-key]');
       if (kb) { await saveContent({ key: kb.dataset.key }); drawHead(); return; }
       const tg = e.target.closest('[data-tagt]');
@@ -244,7 +244,9 @@ export async function render(root, [id], query) {
     // Chord shapes sheet. A shape can be picked for one spot (the nth time this chord
     // appears) or for every time it appears in the song. Picks are saved by fret
     // pattern, so they survive changes to the order of shapes in voicings.json.
-    function openChord(name, n = 0) {
+    // From the chord strip (all = true) a pick always covers the whole song. Spots that have
+    // their own shape are never replaced without asking.
+    function openChord(name, n = 0, all = false) {
       const vs = voicingsFor(name, { tuning: song.tuning, song: song.title });
       const fk = v => v.frets.join(',');
       const slot = name + '|' + n, prefix = name + '|';
@@ -254,9 +256,10 @@ export async function render(root, [id], query) {
         return vs.findIndex(x => fk(x) === v);
       };
       const everyIdx = () => Math.max(0, find((song.voicings || {})[name]));
-      const hereIdx = () => { const k = find((song.voicingAt || {})[slot]); return k >= 0 ? k : everyIdx(); };
+      const hereIdx = () => { if (all) return everyIdx(); const k = find((song.voicingAt || {})[slot]); return k >= 0 ? k : everyIdx(); };
       const overrides = () => Object.keys(song.voicingAt || {}).filter(k => k.startsWith(prefix));
-      let i = Math.min(hereIdx(), Math.max(0, vs.length - 1));
+      const differ = () => overrides().filter(k => find(song.voicingAt[k]) !== i);
+      let ask = false, i = Math.min(hereIdx(), Math.max(0, vs.length - 1));
       const cs = getComputedStyle(document.documentElement);
       const colors = { ink: cs.getPropertyValue('--label').trim(), grid: cs.getPropertyValue('--grid').trim(), dot: cs.getPropertyValue('--chord').trim(), muted: cs.getPropertyValue('--secondary').trim() };
       const s = sheet(`<div class="grabber"></div><div class="sheet-h"><h3>${esc(name)}</h3><button class="xbtn" data-close aria-label="Close">${icon.x}</button></div><div class="sheet-b chordsheet" id="cs"></div>`);
@@ -264,31 +267,42 @@ export async function render(root, [id], query) {
         const cont = s.el.querySelector('#cs');
         if (!vs.length) { cont.innerHTML = `<div class="empty" style="padding:24px">No shape for ${esc(name)} yet.</div>`; return; }
         const here = hereIdx() === i;
-        const every = everyIdx() === i && !overrides().some(k => find(song.voicingAt[k]) !== i);
+        const d = differ().length, every = everyIdx() === i && !d;
+        const spots = d === 1 ? '1 spot' : `${d} spots`;
+        const everyBtns = ask
+          ? `<div class="warnbox">${spots} in this song ${d === 1 ? 'has' : 'have'} ${d === 1 ? 'its' : 'their'} own ${esc(name)} shape.</div>
+             <button class="btn block" data-keep>Keep ${d === 1 ? 'That Spot' : 'Those Spots'}</button>
+             <button class="btn block secondary" data-replace style="margin-top:8px">Replace All ${esc(name)}</button>`
+          : `<button class="btn block secondary" data-every style="margin-top:8px" ${every ? 'disabled' : ''}>${every ? `✓ Every ${esc(name)} Uses This` : (everyIdx() === i && d ? `Every ${esc(name)} but ${spots} Uses This` : `Use for Every ${esc(name)} in This Song`)}</button>`;
         cont.innerHTML = `
           <div class="dia"><button class="round" data-v="-1" aria-label="Previous shape"${vs.length < 2 ? ' disabled' : ''}>‹</button>${diagramSVG(vs[i].frets, colors)}<button class="round" data-v="1" aria-label="Next shape"${vs.length < 2 ? ' disabled' : ''}>›</button></div>
           <div class="dots">${vs.map((_, k) => `<span class="${k === i ? 'on' : ''}"></span>`).join('')}</div>
           <div class="vlabel">${esc(vs[i].label || `Shape ${i + 1} of ${vs.length}`)}</div>
           <button class="hear" data-hear aria-label="Hear this shape">${icon.play}<span>Hear it</span></button>
-          <button class="btn block ${here ? 'secondary' : ''}" data-here ${here ? 'disabled' : ''}>${here ? '✓ Used Here' : 'Use Here'}</button>
-          <button class="btn block secondary" data-every style="margin-top:8px" ${every ? 'disabled' : ''}>${every ? `✓ Every ${esc(name)} Uses This` : `Use for Every ${esc(name)} in This Song`}</button>
+          ${all ? '' : `<button class="btn block ${here ? 'secondary' : ''}" data-here ${here ? 'disabled' : ''}>${here ? '✓ Used Here' : 'Use Here'}</button>`}
+          ${everyBtns}
           ${song.capo ? `<div class="vlabel" style="margin-top:10px">The shape you play with capo ${song.capo}</div>` : ''}
           ${isStandardTuning(song.tuning) ? '' : (vs[i].tuned ? `<div class="vlabel" style="margin-top:6px">Shape for this song's tuning (${esc(tuningLabel(song.tuning))}).</div>` : `<div class="vlabel" style="margin-top:6px">Shown in standard tuning. This song uses ${esc(tuningLabel(song.tuning))}.</div>`)}`;
       };
       drawSheet();
       s.el.addEventListener('click', async e => {
         const v = e.target.closest('[data-v]');
-        if (v) { i = (i + Number(v.dataset.v) + vs.length) % vs.length; drawSheet(); return; }
+        if (v) { i = (i + Number(v.dataset.v) + vs.length) % vs.length; ask = false; drawSheet(); return; }
         if (e.target.closest('[data-hear]')) { hear(vs[i].frets); return; }
         if (e.target.closest('[data-here]')) {
           const at = { ...(song.voicingAt || {}) };
           if (i === everyIdx()) delete at[slot]; else at[slot] = fk(vs[i]);
           await save({ voicingAt: at }); drawBody(); drawSheet(); return;
         }
-        if (e.target.closest('[data-every]')) {
+        const keep = e.target.closest('[data-keep]'), replace = e.target.closest('[data-replace]');
+        if (e.target.closest('[data-every]') && differ().length) { ask = true; drawSheet(); return; }
+        if (e.target.closest('[data-every]') || keep || replace) {
           const at = { ...(song.voicingAt || {}) };
-          for (const k of overrides()) delete at[k];
+          const others = new Set(keep ? differ() : []);
+          for (const k of overrides()) if (!others.has(k)) delete at[k];
+          ask = false;
           await save({ voicings: { ...(song.voicings || {}), [name]: fk(vs[i]) }, voicingAt: at }); drawBody(); drawSheet();
+          if (replace) toast(`Every ${name} uses this shape`);
         }
       });
     }
@@ -299,10 +313,13 @@ export async function render(root, [id], query) {
 
     // Long-press a chord: try other chords in its place (songwriting mode). Swapping rewrites
     // the song itself, so it goes into Version History, and Undo is right there in the sheet.
-    function openSubs(name, n) {
+    // From the chord strip (all = true) a swap covers the whole song. Spots with their own
+    // shape are swapped only if you say so.
+    function openSubs(name, n, all = false) {
       const cands = substitutions(name, song.tuning, song.title);
-      const total = Array.from(body.querySelectorAll('.ch[data-chord]')).filter(b => b.dataset.chord === name).length;
-      let pick = cands[0], vi = 0, undo = null;
+      const total = Array.from(body.querySelectorAll('.ch[data-chord]:not([data-all])')).filter(b => b.dataset.chord === name).length;
+      const ownSpots = () => Object.keys(song.voicingAt || {}).filter(k => k.startsWith(name + '|')).map(k => Number(k.slice(name.length + 1)));
+      let pick = cands[0], vi = 0, undo = null, ask = false;
       const cs = getComputedStyle(document.documentElement);
       const colors = { ink: cs.getPropertyValue('--label').trim(), grid: cs.getPropertyValue('--grid').trim(), dot: cs.getPropertyValue('--chord').trim(), muted: cs.getPropertyValue('--secondary').trim() };
       const sh = sheet(`<div class="grabber"></div><div class="sheet-h"><h3>Try instead of ${esc(name)}</h3><button class="xbtn" data-close aria-label="Close">${icon.x}</button></div><div class="sheet-b chordsheet" id="ss"></div>`);
@@ -321,8 +338,12 @@ export async function render(root, [id], query) {
           <div class="dia"><button class="round" data-sv="-1" aria-label="Previous shape"${vs.length < 2 ? ' disabled' : ''}>‹</button>${diagramSVG(vs[vi].frets, colors)}<button class="round" data-sv="1" aria-label="Next shape"${vs.length < 2 ? ' disabled' : ''}>›</button></div>
           <div class="vlabel">${esc(vs[vi].label || `Shape ${vi + 1} of ${vs.length}`)}</div>
           <div class="hearrow"><button class="hear" data-hearsub aria-label="Hear ${esc(pick)}">${icon.play}<span>${esc(pick)}</span></button><button class="hear" data-hearorig aria-label="Hear ${esc(name)}">${icon.play}<span>${esc(name)}</span></button></div>
-          <button class="btn block" data-swaphere>Swap Here</button>
-          ${total > 1 ? `<button class="btn block secondary" data-swapall style="margin-top:8px">Swap Every ${esc(name)} (${total})</button>` : ''}
+          ${ask ? (() => { const d = ownSpots().length; return `<div class="warnbox">${d === 1 ? '1 spot has its' : `${d} spots have their`} own ${esc(name)} shape. Swapping ${d === 1 ? 'it' : 'them'} loses that shape.</div>
+            ${d < total ? `<button class="btn block" data-swapskip>Skip ${d === 1 ? 'That Spot' : 'Those Spots'}</button>` : ''}
+            <button class="btn block ${d < total ? 'secondary' : ''}" data-swapforce style="margin-top:8px">Swap All ${total}</button>
+            <button class="btn block secondary" data-swapcancel style="margin-top:8px">Cancel</button>`; })()
+          : `${all ? '' : '<button class="btn block" data-swaphere>Swap Here</button>'}
+          ${all || total > 1 ? `<button class="btn block ${all ? '' : 'secondary'}" data-swapall style="margin-top:${all ? 0 : 8}px">${total > 1 ? `Swap Every ${esc(name)} (${total})` : `Swap ${esc(name)}`}</button>` : ''}`}
           <div class="group-f" style="padding:10px 4px 0">Swapping changes the song itself. You can undo it.</div>`;
       };
       const doSwap = async which => {
@@ -335,12 +356,18 @@ export async function render(root, [id], query) {
       };
       draw();
       sh.el.addEventListener('click', async e => {
-        const c = e.target.closest('[data-sub]'); if (c) { pick = c.dataset.sub; vi = 0; draw(); hear(voicingsFor(pick, { tuning: song.tuning, song: song.title })[0].frets); return; }
+        const c = e.target.closest('[data-sub]'); if (c) { pick = c.dataset.sub; vi = 0; ask = false; draw(); hear(voicingsFor(pick, { tuning: song.tuning, song: song.title })[0].frets); return; }
         const v = e.target.closest('[data-sv]'); if (v) { const vs = voicingsFor(pick, { tuning: song.tuning, song: song.title }); vi = (vi + Number(v.dataset.sv) + vs.length) % vs.length; draw(); return; }
         if (e.target.closest('[data-hearsub]')) { hear(voicingsFor(pick, { tuning: song.tuning, song: song.title })[vi].frets); return; }
         if (e.target.closest('[data-hearorig]')) { const vo = voicingsFor(name, { tuning: song.tuning, song: song.title }); if (vo.length) hear(vo[0].frets); return; }
         if (e.target.closest('[data-swaphere]')) { await doSwap(n); return; }
-        if (e.target.closest('[data-swapall]')) { await doSwap('all'); return; }
+        if (e.target.closest('[data-swapall]')) { if (ownSpots().length) { ask = true; draw(); return; } await doSwap('all'); return; }
+        if (e.target.closest('[data-swapforce]')) { ask = false; await doSwap('all'); return; }
+        if (e.target.closest('[data-swapcancel]')) { ask = false; draw(); return; }
+        if (e.target.closest('[data-swapskip]')) {
+          const own = new Set(ownSpots()); ask = false;
+          await doSwap(new Set([...Array(total).keys()].filter(k => !own.has(k)))); return;
+        }
         if (e.target.closest('[data-undo]')) { await save({ voicingAt: undo.prev.voicingAt }); await saveContent({ body: undo.prev.body }); undo = null; drawBody(); drawHead(); sh.close(); toast('Swap undone'); return; }
         if (e.target.closest('[data-close2]')) sh.close();
       });
@@ -353,7 +380,7 @@ export async function render(root, [id], query) {
       ch.classList.add('pressing');
       lp = { x: e.clientX, y: e.clientY, ch, t: setTimeout(() => {
         ch.classList.remove('pressing'); longPressAt = Date.now(); lp = null;
-        openSubs(ch.dataset.chord, Number(ch.dataset.n) || 0);
+        openSubs(ch.dataset.chord, Number(ch.dataset.n) || 0, !!ch.dataset.all);
       }, 450) };
     };
     const lpCancel = () => { if (lp) { clearTimeout(lp.t); lp.ch.classList.remove('pressing'); lp = null; } };
