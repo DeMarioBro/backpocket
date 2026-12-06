@@ -2,9 +2,36 @@
 import { esc, icon } from '../ui.js';
 import { parseBody, layoutLine } from '../chordpro.js';
 import { transposeChord, prefersFlats, chordsIn, transposeKey } from '../theory.js';
+import { voicingsFor, miniDiagramSVG } from '../voicings.js';
 
 // Review: freshly imported, still needs a look (chords, zoom, scroll speed). Remove it when the song is in shape.
 export const TAGS = ['Learning', 'Gig-ready', 'Review', 'Cover', 'Original'];
+
+// Remembers how far down a song someone was scrolled, for one trip through Edit and back
+// (in either direction). Read once, then forgotten, so a later visit to the song from
+// somewhere else (Songs, a set list) starts at the top as usual.
+const scrollFracs = new Map();
+
+// Chord strip display: names or diagrams, shown or hidden. A personal choice kept on this
+// device only, so it never travels with a song or a backup file.
+const pref = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
+const setPref = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } };
+export const stripMode = () => (pref('bp-strip', 'diagrams') === 'names' ? 'names' : 'diagrams');
+export const stripHidden = () => pref('bp-strip-hidden', '') === '1';
+export function setStripMode(m) { setPref('bp-strip', m === 'names' ? 'names' : 'diagrams'); }
+export function setStripHidden(h) { setPref('bp-strip-hidden', h ? '1' : ''); }
+
+// The shape this song uses for a chord everywhere: its "every" pick, else the first choice.
+function songShape(song, name) {
+  const vs = voicingsFor(name, { tuning: song.tuning, song: song.title });
+  if (!vs.length) return null;
+  const p = (song.voicings || {})[name];
+  let i = typeof p === 'number' ? Math.min(p, vs.length - 1) : p != null ? vs.findIndex(v => v.frets.join(',') === p) : 0;
+  return vs[Math.max(0, i)];
+}
+export function rememberScroll(id, frac) { if (id != null) scrollFracs.set(id, frac); }
+export function takeScroll(id) { const f = scrollFracs.get(id); scrollFracs.delete(id); return f; }
+export function scrollFraction(el) { const max = el.scrollHeight - el.clientHeight; return max > 0 ? el.scrollTop / max : 0; }
 
 export function songMeta(s) {
   const who = s.artist || (s.tags?.includes('Original') ? 'Original' : '');
@@ -57,10 +84,23 @@ export function songHTML(song, { tappable = true, strip = true } = {}) {
   }
   if (!out.length) out.push('<div class="empty">This song has no words or chords yet. Tap Edit to add them.</div>');
   // Chord strip: each chord once, above the song. Its picks and swaps apply to the whole song.
-  if (strip && order.length) out.unshift(`<div class="strip" aria-label="Chords in this song">${order.map(c => tappable
-    ? `<button class="ch" data-chord="${esc(c)}" data-all="1">${esc(c)}</button>`
-    : `<span class="ch">${esc(c)}</span>`).join('')}</div>`);
+  if (strip && order.length) out.unshift(stripHTML(song, order, tappable));
   return out.join('');
+}
+
+function stripHTML(song, order, tappable) {
+  const hidden = stripHidden(), mode = stripMode();
+  const head = tappable ? `<div class="striphead"><span class="striplabel">Chords · ${order.length}</span>${hidden ? '' : `<div class="seg stripseg" role="group" aria-label="Show chords as">${[['names', 'Names'], ['diagrams', 'Diagrams']].map(([k, l]) => `<button data-stripmode="${k}" class="${mode === k ? 'on' : ''}" aria-pressed="${mode === k}">${l}</button>`).join('')}</div>`}<button class="striptoggle" data-striptoggle aria-expanded="${!hidden}">${hidden ? 'Show' : 'Hide'}</button></div>` : '';
+  if (hidden) return tappable ? `<div class="stripwrap off">${head}</div>` : '';
+  const tag = tappable ? 'button' : 'span';
+  const attrs = c => (tappable ? ` data-chord="${esc(c)}" data-all="1"` : '');
+  const items = mode === 'names'
+    ? `<div class="strip">${order.map(c => `<${tag} class="ch"${attrs(c)}>${esc(c)}</${tag}>`).join('')}</div>`
+    : `<div class="stripd">${order.map(c => {
+        const v = songShape(song, c), yours = v && /^Your voicing/.test(v.label || '');
+        return `<${tag} class="ch sd"${attrs(c)} aria-label="${esc(c)}${yours ? ', your voicing' : ''}"><span class="sdn">${esc(c)}</span>${v ? miniDiagramSVG(v.frets) : '<span class="sdq">?</span>'}<span class="sdy">${yours ? 'Yours' : ''}</span></${tag}>`;
+      }).join('')}</div>`;
+  return `<div class="stripwrap">${head}${items}</div>`;
 }
 
 export function backButton(href, label) {

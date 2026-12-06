@@ -5,7 +5,7 @@ import { go } from '../app.js';
 import { esc, icon, sheet, toast, isLandscapeTablet } from '../ui.js';
 import { transposeKey, suggestKeys, chordsIn, parseKey, keyName, isStandardTuning, tuningLabel, parseTuning, tuningString, TUNING_PRESETS, stringName, shiftNote } from '../theory.js';
 import { voicingsFor, diagramSVG } from '../voicings.js';
-import { songHTML, songMeta, byTitle, TAGS } from './common.js';
+import { songHTML, songMeta, byTitle, TAGS, rememberScroll, takeScroll, scrollFraction, setStripMode, setStripHidden, stripHidden } from './common.js';
 import { AutoScroller, pinchZoom, pageSwipe, slideIn, clampSpeed } from './playback.js';
 import { strum } from '../pluck.js';
 import { substitutions, swapChord } from '../subs.js';
@@ -101,6 +101,7 @@ export async function render(root, [id], query) {
     }
     function onScroll() {
       const y = sc.scrollTop, d = y - lastY; lastY = y;
+      if (sc.dataset.restoring) { delete sc.dataset.restoring; return; } // back from Edit: leave the header showing
       if (!scrollAway) return;
       const H = head.offsetHeight;
       let o = Math.max(-H, Math.min(0, off - d));
@@ -132,6 +133,10 @@ export async function render(root, [id], query) {
     cleanups.push(() => root.removeEventListener('click', onClick));
     async function onClick(e) {
       if (Date.now() - longPressAt < 700) return; // the long-press already opened substitutions
+      if (e.target.closest('a.nb[href^="#/edit/"]')) { const sc2 = root.querySelector('#sc'); if (sc2) rememberScroll(song.id, scrollFraction(sc2)); return; }
+      const sm = e.target.closest('[data-stripmode]');
+      if (sm) { setStripMode(sm.dataset.stripmode); drawBody(); return; }
+      if (e.target.closest('[data-striptoggle]')) { setStripHidden(!stripHidden()); drawBody(); return; }
       const ch = e.target.closest('.ch[data-chord]');
       if (ch) { openChord(ch.dataset.chord, Number(ch.dataset.n) || 0, !!ch.dataset.all); return; }
       const kb = e.target.closest('[data-key]');
@@ -401,5 +406,18 @@ export async function render(root, [id], query) {
   }
 
   await build();
+  // Returning from Edit (either Cancel or Done): pick back up where editing left off, instead
+  // of snapping to the top. A visit from anywhere else (Songs, a set list) has nothing stored,
+  // so it starts at the top as it always has.
+  requestAnimationFrame(() => {
+    const frac = takeScroll(song.id);
+    if (frac == null) return;
+    const sc2 = root.querySelector('#sc');
+    if (!sc2) return;
+    // You left from the header's Edit button, so the header was showing: keep it showing on the way
+    // back (otherwise the jump down reads as a scroll down and slides it away).
+    const y = frac * Math.max(0, sc2.scrollHeight - sc2.clientHeight);
+    if (Math.abs(y - sc2.scrollTop) >= 1) { sc2.dataset.restoring = '1'; sc2.scrollTop = y; }
+  });
   return () => { cleanups.forEach(f => f()); if (scroller) scroller.destroy(); };
 }

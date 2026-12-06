@@ -221,3 +221,21 @@ export function diagramSVG(frets, colors) {
   parts.push('</svg>');
   return parts.join('');
 }
+
+// Small chord diagram for the chord strip. Colors come from CSS (.mini), so it follows light and dark mode.
+export function miniDiagramSVG(frets) {
+  const f = frets.map(v => (v === 'x' || v === null || v < 0 ? 'x' : Number(v)));
+  const base = baseFret(f);
+  const x = s => 18 + s * 20, out = ['<svg class="mini" viewBox="0 0 140 160" aria-hidden="true">'];
+  for (let s = 0; s < 6; s++) out.push(`<line x1="${x(s)}" y1="26" x2="${x(s)}" y2="146"/>`);
+  for (let r = base === 1 ? 1 : 0; r <= 5; r++) out.push(`<line x1="18" y1="${26 + r * 24}" x2="118" y2="${26 + r * 24}"/>`);
+  if (base === 1) out.push('<rect class="nut" x="16" y="21" width="104" height="7" rx="1.5"/>');
+  else out.push(`<text class="fr" x="122" y="44">${base}</text>`);
+  f.forEach((v, s) => {
+    if (v === 'x') out.push(`<text class="mx" x="${x(s)}" y="17" text-anchor="middle">×</text>`);
+    else if (v === 0) out.push(`<circle class="op" cx="${x(s)}" cy="11" r="5.5"/>`);
+    else out.push(`<circle class="dot" cx="${x(s)}" cy="${26 + (v - base + 0.5) * 24}" r="9"/>`);
+  });
+  out.push('</svg>');
+  return out.join('');
+}

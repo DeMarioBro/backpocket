@@ -6,7 +6,7 @@ import { esc, icon, sheet, dialog, confirmDanger, toast, fmtDate } from '../ui.j
 import { parseBody, serializeBody, splitLine, joinLine } from '../chordpro.js';
 import { chordsIn, parseKey, keyName, parseChord } from '../theory.js';
 import { importText } from '../importer.js';
-import { TAGS } from './common.js';
+import { TAGS, rememberScroll, takeScroll, scrollFraction } from './common.js';
 
 const COMMON = ['G', 'C', 'D', 'Em', 'Am', 'A', 'E', 'F', 'Bm', 'D/F#', 'Cadd9', 'Dsus2', 'Dsus4', 'Asus2', 'Asus4', 'G/B', 'C/G', 'E7', 'A7', 'B7', 'F#m', 'Dm', 'Bb'];
 
@@ -224,6 +224,12 @@ export async function render(root, params) {
   }
 
   draw();
+  // Opening Edit from partway through the song: start the editor at that same spot too
+  // (an approximation, since the two layouts differ), rather than always at the top.
+  {
+    const frac0 = takeScroll(original.id);
+    if (frac0 != null) requestAnimationFrame(() => { sc.scrollTop = frac0 * Math.max(0, sc.scrollHeight - sc.clientHeight); });
+  }
 
   on('input', onInput);
   function onInput(e) {
@@ -264,6 +270,7 @@ export async function render(root, params) {
     if (e.target.closest('[data-other]') && sel) { askChord(); return; }
     if (e.target.closest('#cancel')) {
       if (dirty() && !(await confirmDanger('Discard changes?', 'Your edits to this song will be lost.', 'Discard'))) return;
+      if (!isNew) rememberScroll(original.id, scrollFraction(sc));
       go(isNew ? '#/songs' : `#/song/${original.id}`); return;
     }
     if (e.target.closest('#done')) { await finish(); return; }
@@ -371,6 +378,7 @@ export async function render(root, params) {
     const song = { ...original, ...draft, title: draft.title.trim() || 'Untitled', artist: draft.artist.trim() };
     let saved = await db.saveSong(song);
     if (capo !== (original.capo || 0)) saved = (await db.saveSettings(saved.id, { capo })) || saved;
+    rememberScroll(saved.id, scrollFraction(sc));
     go(`#/song/${saved.id}`, { replace: true });
   }
 
