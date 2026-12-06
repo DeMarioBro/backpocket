@@ -44,7 +44,7 @@ export function songHTML(song, { tappable = true } = {}) {
             const own = picked[p.chord + '|' + n] != null;
             chord = `<button class="ch${own ? ' own' : ''}" data-chord="${esc(p.chord)}" data-n="${n}"${own ? ` aria-label="${esc(p.chord)}, shape picked for this spot"` : ''}>${esc(p.chord)}</button>`;
           } else if (p.chord) chord = `<span class="ch">${esc(p.chord)}</span>`;
-          out.push(`<span class="pt"><span class="slot">${chord}</span>${p.text ? `<span class="lyr">${esc(p.text)}</span>` : ''}</span>`);
+          out.push(`<span class="pt${p.chord && !p.fit && !lay.chordOnly ? ' hang' : ''}"><span class="slot">${chord}</span>${p.text ? `<span class="lyr">${esc(p.text)}</span>` : ''}</span>`);
         }
         out.push('</span>');
       }

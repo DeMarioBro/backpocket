@@ -90,12 +90,22 @@ export function layoutLine(text, mapChord) {
   let cur = null;
   for (let i = 0; i < lyric.length; i++) {
     if (!cur) cur = { parts: [] };
-    if (at[i] !== undefined || !cur.parts.length) cur.parts.push({ chord: at[i] || '', text: '' });
+    if (at[i] !== undefined || !cur.parts.length) cur.parts.push({ chord: at[i] || '', text: '', pos: i });
     cur.parts[cur.parts.length - 1].text += lyric[i];
     if (lyric[i] === ' ' && lyric[i + 1] !== ' ') { words.push(cur); cur = null; }
   }
   if (cur) words.push(cur);
   Object.keys(at).map(Number).filter(p => p >= lyric.length).sort((a, b) => a - b)
-    .forEach(p => words.push({ parts: [{ chord: at[p], text: ' ' }] }));
+    .forEach(p => words.push({ parts: [{ chord: at[p], text: ' ', pos: p }] }));
+  // A long chord over a short word may hang over the next word instead of pushing it away,
+  // as long as it doesn't run into the next chord (or off the end of the line). Only then does
+  // its part get 'fit' and take the chord's full width. Mono letters are ~0.6em; a chord label
+  // is ~0.53em a letter plus ~0.65em of padding.
+  const withChord = words.flatMap(w => w.parts).filter(pt => pt.chord);
+  withChord.forEach((pt, k) => {
+    const next = withChord[k + 1];
+    const room = (next ? next.pos : Math.max(lyric.length, pt.pos + 1)) - pt.pos;
+    if (pt.chord.length * 0.53 + 0.65 > room * 0.6 - (next ? 0.1 : 0)) pt.fit = true;
+  });
   return { chordOnly: false, hasChords, words };
 }
