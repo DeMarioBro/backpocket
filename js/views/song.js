@@ -4,7 +4,7 @@ import * as db from '../db.js';
 import { go } from '../app.js';
 import { esc, icon, sheet, toast, isLandscapeTablet } from '../ui.js';
 import { transposeKey, suggestKeys, chordsIn, parseKey, keyName, isStandardTuning, tuningLabel, parseTuning, tuningString, TUNING_PRESETS, stringName, shiftNote } from '../theory.js';
-import { voicingsFor, diagramSVG } from '../voicings.js';
+import { voicingsFor, diagramSVG, tuningShift } from '../voicings.js';
 import { songHTML, songMeta, byTitle, TAGS, rememberScroll, takeScroll, scrollFraction, setStripMode, setStripHidden, stripHidden, stripDz } from './common.js';
 import { AutoScroller, pinchZoom, pageSwipe, slideIn, clampSpeed } from './playback.js';
 import { strum } from '../pluck.js';
@@ -255,7 +255,7 @@ export async function render(root, [id], query) {
         sh.el.querySelector('#tb').innerHTML = `
           <div class="chips" style="padding:0 0 12px;flex-wrap:wrap">${TUNING_PRESETS.map(([n, v]) => `<button class="chip small${v === cur ? ' on' : ''}" data-preset="${esc(v)}">${esc(n)}</button>`).join('')}</div>
           <div class="group" style="margin:0">${notes.map((n, i) => `<div class="field"><span class="k">${esc(stringName(5 - i))}</span><b style="flex:1;text-align:right;font-family:var(--mono)">${esc(notes[5 - i])}</b><span class="stepper"><button data-str="${5 - i}" data-d="-1" aria-label="Tune ${esc(stringName(5 - i))} down">−</button><i></i><button data-str="${5 - i}" data-d="1" aria-label="Tune ${esc(stringName(5 - i))} up">+</button></span></div>`).join('')}</div>
-          <div class="group-f" style="padding-left:4px">${esc(tuningLabel(cur))} · low to high: ${esc(cur)}. Chord diagrams follow this tuning.</div>`;
+          <div class="group-f" style="padding-left:4px">${esc(tuningLabel(cur))} · low to high: ${esc(cur)}. ${tuningShift(cur) !== null ? `Chord diagrams show the shapes as written; everything sounds ${tuningShift(cur) < 0 ? 'lower' : 'higher'}.` : 'Chord diagrams follow this tuning.'}</div>`;
       };
       draw();
       sh.el.addEventListener('click', async e => {
@@ -314,7 +314,7 @@ export async function render(root, [id], query) {
           ${!all && sType && typeSecs() > 1 ? (() => { const done = typeSlots().every(k => { const v = (song.voicingAt || {})[k], idx = v != null ? find(v) : -1; return (idx >= 0 ? idx : everyIdx()) === i; }); return `<button class="btn block secondary" data-type style="margin-top:8px" ${done ? 'disabled' : ''}>${done ? `✓ Every ${esc(sType)} Uses This` : `Use in Every ${esc(sType)}`}</button>`; })() : ''}
           ${everyBtns}
           ${song.capo ? `<div class="vlabel" style="margin-top:10px">The shape you play with capo ${song.capo}</div>` : ''}
-          ${isStandardTuning(song.tuning) ? '' : (vs[i].tuned ? `<div class="vlabel" style="margin-top:6px">Shape for this song's tuning (${esc(tuningLabel(song.tuning))}).</div>` : `<div class="vlabel" style="margin-top:6px">Shown in standard tuning. This song uses ${esc(tuningLabel(song.tuning))}.</div>`)}`;
+          ${isStandardTuning(song.tuning) ? '' : (vs[i].tuned ? `<div class="vlabel" style="margin-top:6px">Shape for this song's tuning (${esc(tuningLabel(song.tuning))}).</div>` : (tuningShift(song.tuning) !== null ? `<div class="vlabel" style="margin-top:6px">Shape as written. In ${esc(tuningLabel(song.tuning))} it sounds ${Math.abs(tuningShift(song.tuning)) === 1 ? 'a half step' : Math.abs(tuningShift(song.tuning)) === 2 ? 'a whole step' : Math.abs(tuningShift(song.tuning)) + ' half steps'} ${tuningShift(song.tuning) < 0 ? 'lower' : 'higher'}.</div>` : `<div class="vlabel" style="margin-top:6px">Shown in standard tuning. This song uses ${esc(tuningLabel(song.tuning))}.</div>`))}`;
       };
       drawSheet();
       s.el.addEventListener('click', async e => {

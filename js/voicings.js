@@ -132,6 +132,9 @@ export function voicingsFor(name, { tuning = '', song = '' } = {}) {
   const std = standardVoicings(name, { tuning, song });
   const tk = tuningKey(tuning);
   if (!tk) return std;
+  // Every string down (or up) by the same amount, like half step down: charts write the shapes you'd
+  // play in standard, and everything just sounds lower. Keep the shapes as written.
+  if (tuningShift(tk) !== null) return std;
   // A song in another tuning: shapes saved for it stay as they are; every standard shape is
   // re-fretted to play the same notes in this tuning (Drop D: low string up 2 frets), with open
   // low strings added where they ring a chord tone and put the root in the bass (D -> 000232).
@@ -145,6 +148,14 @@ export function voicingsFor(name, { tuning = '', song = '' } = {}) {
     out.push(v.tuned ? v : { ...v, frets: f, tuned: true, std: v.frets });
   }
   return out;
+}
+
+// How far a tuning moves every string, when it moves them all the same: half step down -> -1.
+// null for standard (0 shift) or when strings move by different amounts (Drop D, DADGAD).
+export function tuningShift(tuning) {
+  const tk = tuningKey(tuning); if (!tk) return null;
+  const d = tuningOffsets(tk); if (!d) return null;
+  return d.every(x => x === d[0]) && d[0] !== 0 ? d[0] : null;
 }
 
 // Semitones each open string sits from standard (nearest way round): Drop D -> [-2,0,0,0,0,0].
