@@ -1,7 +1,7 @@
 // Back Pocket — paste importer. Turns text copied from an Ultimate Guitar page
 // (or any chords-over-lyrics text, or ChordPro) into a song.
 import { serializeBody, parseBody } from './chordpro.js';
-import { suggestKeys, chordsIn, parseKey, transposeKey, keyName } from './theory.js';
+import { suggestKeys, chordsIn, parseKey, transposeKey, keyName, isNoChord } from './theory.js';
 
 
 const QUALITY = '(?:maj|min|dim|aug|sus|add|m(?!aj)|M|\\+|°|ø|\\d|[#b](?=\\d)|\\(|\\))*';
@@ -17,7 +17,7 @@ const UG_CHROME_RE = [
   /^\s*-?\d+(\.\d+)?\s*$/, /^\s*Difficulty:/i, /^\s*Capo:\s*$/i, /^\s*```\s*$/
 ];
 
-export const isChord = t => CHORD_RE.test(t);
+export const isChord = t => CHORD_RE.test(t) || isNoChord(t); // N.C. sits on chord lines like a chord
 const isMarker = t => MARKER_RE.test(t);
 
 export function isChordLine(line) {

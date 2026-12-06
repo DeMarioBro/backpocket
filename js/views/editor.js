@@ -4,7 +4,7 @@ import * as db from '../db.js';
 import { go } from '../app.js';
 import { esc, icon, sheet, dialog, confirmDanger, toast, fmtDate } from '../ui.js';
 import { parseBody, serializeBody, splitLine, joinLine } from '../chordpro.js';
-import { chordsIn, parseKey, keyName, parseChord, transposeChord, transposeKey, prefersFlats } from '../theory.js';
+import { chordsIn, parseKey, keyName, parseChord, transposeChord, transposeKey, prefersFlats, isNoChord } from '../theory.js';
 import { importText } from '../importer.js';
 import { TAGS, rememberScroll, takeScroll, scrollFraction } from './common.js';
 
@@ -271,7 +271,7 @@ export async function render(root, params) {
         <div style="flex:1;text-align:center;font-size:20px;font-weight:600;font-family:var(--mono)">${esc(name)}</div>
         <button class="nb" data-delchord aria-label="Delete chord" style="color:var(--danger)">${icon.trash}</button>
       </div>
-      <div class="palette">${pal.map(c => `<button class="chip small${c === name ? ' on' : ''}" data-pal="${esc(c)}">${esc(c)}</button>`).join('')}<button class="chip small" data-other>Other…</button></div>
+      <div class="palette">${pal.map(c => `<button class="chip small${c === name ? ' on' : ''}" data-pal="${esc(c)}">${esc(c)}</button>`).join('')}<button class="chip small${isNoChord(name) ? ' on' : ''}" data-pal="N.C." aria-label="No chord">N.C.</button><button class="chip small" data-other>Other…</button></div>
     </div>`;
   }
   function redrawLine(li) {
@@ -409,13 +409,14 @@ export async function render(root, params) {
   }
   function askChord() {
     const s = sheet(`<div class="grabber"></div><div class="sheet-h"><h3>Chord</h3><button class="xbtn" data-close aria-label="Close">${icon.x}</button></div>
-      <div class="sheet-b"><div class="group" style="margin:0"><div class="field"><label for="oc">Name</label><input id="oc" placeholder="e.g. F#m7 or C/G" autocapitalize="characters" autocomplete="off"></div></div>
+      <div class="sheet-b"><div class="group" style="margin:0"><div class="field"><label for="oc">Name</label><input id="oc" placeholder="e.g. F#m7, C/G or N.C." autocapitalize="characters" autocomplete="off"></div></div>
       <button class="btn block" id="ocok" style="margin-top:14px">Use Chord</button></div>`);
     const inp = s.el.querySelector('#oc'); setTimeout(() => inp.focus(), 300);
     const ok = () => {
       let v = inp.value.trim(); if (!v) return;
       v = v[0].toUpperCase() + v.slice(1);
-      if (!parseChord(v)) { toast('That doesn’t look like a chord name'); return; }
+      if (isNoChord(v)) v = 'N.C.';
+      else if (!parseChord(v)) { toast('That doesn’t look like a chord name'); return; }
       s.close(); setName(v);
     };
     s.el.querySelector('#ocok').addEventListener('click', ok);

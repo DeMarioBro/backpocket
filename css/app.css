@@ -375,3 +375,5 @@ button.ch.pressing { transform: scale(1.12); } /* grows while you hold it: long-
 .cc-frets { font-family: var(--mono); font-size: 13px; color: var(--secondary); }
 .cc-tag { font-size: 11px; color: var(--secondary); background: var(--fill); border-radius: 8px; padding: 1px 7px; margin-top: 3px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chordsheet .warnbox { margin: 6px 0 12px; font-size: 15px; display: block; }
+/* N.C. (no chord): a marker, not a chord to tap */
+.ch.nc { background: none; color: var(--secondary); font-style: italic; padding-left: 0; padding-right: 0; cursor: default; }

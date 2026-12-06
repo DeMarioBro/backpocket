@@ -117,6 +117,10 @@ export function suggestKeys(chords) {
   return [MAJOR_NAMES[i], MINOR_NAMES[(i + 9) % 12]];
 }
 
+// N.C. ("no chord": the band stops). Not a chord to play, so it has no shape and stays out of the
+// chord strip, but it's a normal marker above the lyrics. NC, N/C and "No chord" count too.
+export const isNoChord = s => /^\s*(n\.?\s?c\.?|n\/c|no chord)\s*$/i.test(s || '');
+
 export function chordsIn(body) {
   const out = [];
   const re = /\[([^\]]+)\]/g; let m;

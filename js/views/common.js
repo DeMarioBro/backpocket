@@ -1,7 +1,7 @@
 // Shared bits used by several screens.
 import { esc, icon } from '../ui.js';
 import { parseBody, layoutLine } from '../chordpro.js';
-import { transposeChord, prefersFlats, chordsIn, transposeKey } from '../theory.js';
+import { transposeChord, prefersFlats, chordsIn, transposeKey, isNoChord } from '../theory.js';
 import { voicingsFor, miniDiagramSVG } from '../voicings.js';
 
 // Review: freshly imported, still needs a look (chords, zoom, scroll speed). Remove it when the song is in shape.
@@ -70,8 +70,9 @@ export function songHTML(song, { tappable = true, strip = true } = {}) {
         out.push(w.marker ? `<span class="wd marker"${pad}>` : `<span class="wd"${pad}>`);
         for (const p of w.parts) {
           let chord = '';
-          if (p.chord && !order.includes(p.chord)) order.push(p.chord);
-          if (p.chord && tappable) {
+          if (p.chord && isNoChord(p.chord)) chord = `<span class="ch nc" title="No chord">N.C.</span>`;
+          else if (p.chord && !order.includes(p.chord)) order.push(p.chord);
+          if (chord) { /* N.C. drawn above */ } else if (p.chord && tappable) {
             const n = count[p.chord] = (count[p.chord] ?? -1) + 1;
             const own = picked[p.chord + '|' + n] != null;
             chord = `<button class="ch${own ? ' own' : ''}" data-chord="${esc(p.chord)}" data-n="${n}"${own ? ` aria-label="${esc(p.chord)}, shape picked for this spot"` : ''}>${esc(p.chord)}</button>`;
