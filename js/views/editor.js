@@ -56,7 +56,7 @@ export async function render(root, params) {
   };
   const onKeyboard = () => {
     makeRoom();
-    if (centerPending) { clearTimeout(centerTimer); centerTimer = setTimeout(runCenter, 120); } else keepCaretVisible();
+    if (centerPending) { clearTimeout(centerTimer); centerTimer = setTimeout(runCenter, 150); } else keepCaretVisible();
   };
   if (vv) { vv.addEventListener('resize', onKeyboard); offs.push(() => vv.removeEventListener('resize', onKeyboard)); }
 
@@ -83,7 +83,7 @@ export async function render(root, params) {
   // Like iOS: a tap puts the caret's line in the middle of the space between the top bar and the
   // keyboard, with a smooth scroll once the keyboard has finished opening. While typing, the page
   // stays put unless the caret gets within a couple of lines of either edge; then it moves just enough.
-  let centerPending = false, centerTimer = 0;
+  let centerPending = false, centerTimer = 0, guardUntil = 0, guardTimer = 0;
   const caretInfo = () => {
     const ta = root.querySelector('#raw');
     if (!ta || document.activeElement !== ta) return null;
@@ -93,29 +93,47 @@ export async function render(root, params) {
     const bottom = vv ? vv.offsetTop + vv.height : window.innerHeight;
     return { y, lineH, top, bottom };
   };
-  const scrollByPx = d => {
+  // Smooth for a tap (one move); instant for nudges while typing, so fast typing never lags behind.
+  const scrollByPx = (d, smooth = true) => {
     const t = Math.max(0, Math.min(sc.scrollHeight - sc.clientHeight, sc.scrollTop + d));
-    if (Math.abs(t - sc.scrollTop) >= 2) sc.scrollTo({ top: t, behavior: 'smooth' });
+    if (Math.abs(t - sc.scrollTop) >= 2) sc.scrollTo({ top: t, behavior: smooth ? 'smooth' : 'auto' });
   };
-  const runCenter = () => {
+  const runCenter = (again = false) => {
     centerPending = false;
     const c = caretInfo(); if (!c) return;
+    // iOS may still scroll on its own after a tap (to "reveal" the caret, ignoring the keyboard).
+    // Watch for a moment; if that leaves the caret under the keyboard, center once more.
+    guardUntil = again ? 0 : Date.now() + 1000;
     scrollByPx(c.y + c.lineH / 2 - (c.top + c.bottom) / 2);
   };
+  // Scrolling while a center is pending (iOS's own scroll after the tap): wait for it to finish.
+  // Scrolling just after centering: when it settles, check the caret is still clear of the keyboard.
+  const onScroll = () => {
+    if (centerPending) { clearTimeout(centerTimer); centerTimer = setTimeout(runCenter, 150); return; }
+    if (Date.now() < guardUntil) {
+      clearTimeout(guardTimer);
+      guardTimer = setTimeout(() => {
+        const c = caretInfo();
+        if (c && (c.y + c.lineH > c.bottom - c.lineH || c.y < c.top)) runCenter(true);
+      }, 150);
+    }
+  };
+  sc.addEventListener('scroll', onScroll, { passive: true });
+  offs.push(() => { sc.removeEventListener('scroll', onScroll); clearTimeout(centerTimer); clearTimeout(guardTimer); });
   const requestCenter = () => {
     makeRoom();
     centerPending = true; clearTimeout(centerTimer);
     // Keyboard already up: center right away. Otherwise wait for it (onKeyboard picks this up);
     // the timer is a fallback for when no resize comes (a hardware keyboard, say).
     const kbUp = vv && vv.height < window.innerHeight * 0.85;
-    centerTimer = setTimeout(runCenter, kbUp ? 60 : 500);
+    centerTimer = setTimeout(runCenter, kbUp ? 220 : 500);
   };
   const keepCaretVisible = () => {
     if (centerPending) return;
     const c = caretInfo(); if (!c) return;
     const hi = c.top + c.lineH * 1.5, lo = c.bottom - c.lineH * 2.5;
-    if (c.y < hi) scrollByPx(c.y - hi);
-    else if (c.y + c.lineH > lo) scrollByPx(c.y + c.lineH - lo);
+    if (c.y < hi) scrollByPx(c.y - hi, false);
+    else if (c.y + c.lineH > lo) scrollByPx(c.y + c.lineH - lo, false);
   };
 
   // Flat list of editable lines across sections.
