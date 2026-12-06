@@ -76,13 +76,14 @@ export function joinLine(lyric, chords) {
 // Returns {chordOnly, hasChords, words:[{parts:[{chord, text}]}]}
 export function layoutLine(text, mapChord) {
   const { lyric, chords } = splitLine(text);
-  const at = {};
-  for (const c of chords) at[c.pos] = mapChord ? mapChord(c.name) : c.name;
+  // Chords that share a spot ([E][F#m7]) are all kept, in order.
+  const at = {}, show = n => mapChord ? mapChord(n) : n;
+  for (const c of chords) (at[c.pos] = at[c.pos] || []).push(show(c.name));
   const hasChords = chords.length > 0;
   const marker = lyric.trim();
   if (hasChords && (!marker || /^(\(?\s*x\s?\d+\s*\)?|\(?\d+\s?x\)?|\|+|%)$/i.test(marker))) {
     // Chords only (an intro or a run), plus a repeat marker like "x2" if there is one.
-    const words = chords.map(c => ({ parts: [{ chord: at[c.pos], text: '' }] }));
+    const words = chords.map(c => ({ parts: [{ chord: show(c.name), text: '' }] }));
     if (marker) words.push({ parts: [{ chord: '', text: marker }], marker: true });
     return { chordOnly: true, hasChords, words };
   }
@@ -90,13 +91,14 @@ export function layoutLine(text, mapChord) {
   let cur = null;
   for (let i = 0; i < lyric.length; i++) {
     if (!cur) cur = { parts: [] };
-    if (at[i] !== undefined || !cur.parts.length) cur.parts.push({ chord: at[i] || '', text: '', pos: i });
+    if (at[i]) at[i].forEach(ch => cur.parts.push({ chord: ch, text: '', pos: i }));
+    else if (!cur.parts.length) cur.parts.push({ chord: '', text: '', pos: i });
     cur.parts[cur.parts.length - 1].text += lyric[i];
     if (lyric[i] === ' ' && lyric[i + 1] !== ' ') { words.push(cur); cur = null; }
   }
   if (cur) words.push(cur);
   Object.keys(at).map(Number).filter(p => p >= lyric.length).sort((a, b) => a - b)
-    .forEach(p => words.push({ parts: [{ chord: at[p], text: ' ', pos: p }] }));
+    .forEach(p => at[p].forEach(ch => words.push({ parts: [{ chord: ch, text: ' ', pos: p }] })));
   // A long chord over a short word may hang over the next word instead of pushing it away,
   // as long as it doesn't run into the next chord (or off the end of the line). Only then does
   // its part get 'fit' and take the chord's full width. Mono letters are ~0.6em; a chord label
