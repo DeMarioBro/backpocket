@@ -51,7 +51,7 @@ export async function render(root, [id], query) {
     tStart = null;
     if (moved > 12 || !quick || e.target.closest('.stx')) return;
     const h = window.innerHeight, y = e.clientY;
-    const zone = y < h * 0.22 ? 'faster' : y > h * 0.78 ? 'slower' : 'play';
+    const zone = y < h * 0.35 ? 'faster' : y > h * 0.65 ? 'slower' : 'play'; // top 35%, middle 30%, bottom 35%
     if (zone === 'play') { scroller.toggle(); showHud(scroller.playing ? icon.play.replace('width="18" height="18"', 'width="28" height="28"') : icon.pause.replace('width="18" height="18"', 'width="28" height="28"'), scroller.playing ? 'Playing' : 'Paused', `${song.speed || 100}%`); return; }
     song.speed = clampSpeed((song.speed || 100) + (zone === 'faster' ? step : -step));
     if (!scroller.playing) scroller.toggle(); // faster or slower also starts a paused song
