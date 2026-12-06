@@ -46,8 +46,43 @@ export async function render(root, params) {
   // keyboard is up the page gets extra room at the bottom, so the last lines can scroll above it.
   const fitRaw = () => { const t = root.querySelector('#raw'); if (t) { t.style.height = 'auto'; t.style.height = (t.scrollHeight + 4) + 'px'; } };
   const vv = window.visualViewport;
-  const onKeyboard = () => { const kb = vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0; sc.style.paddingBottom = kb ? (kb + 24) + 'px' : ''; };
+  const onKeyboard = () => { const kb = vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0; sc.style.paddingBottom = kb ? (kb + 24) + 'px' : ''; keepCaretVisible(); };
   if (vv) { vv.addEventListener('resize', onKeyboard); vv.addEventListener('scroll', onKeyboard); offs.push(() => { vv.removeEventListener('resize', onKeyboard); vv.removeEventListener('scroll', onKeyboard); }); }
+
+  // Where the caret sits inside #raw, in px from the top of its text (handles wrapped lines).
+  // A plain textarea has no API for this, so a hidden mirror div with identical font and width
+  // measures it: copy the text up to the caret into the mirror, then read where that lands.
+  let mirror = null;
+  const caretOffset = ta => {
+    if (!mirror) {
+      mirror = document.createElement('div');
+      Object.assign(mirror.style, { position: 'absolute', visibility: 'hidden', whiteSpace: 'pre-wrap', wordWrap: 'break-word', top: '0', left: '-9999px' });
+      document.body.appendChild(mirror);
+      offs.push(() => mirror.remove());
+    }
+    const cs = getComputedStyle(ta);
+    for (const p of ['font', 'letterSpacing', 'padding', 'borderWidth', 'boxSizing', 'lineHeight']) mirror.style[p] = cs[p];
+    mirror.style.width = ta.clientWidth + 'px';
+    mirror.textContent = ta.value.slice(0, ta.selectionStart);
+    const marker = document.createElement('span');
+    marker.textContent = '.';
+    mirror.appendChild(marker);
+    return marker.offsetTop;
+  };
+  // Keeps the caret in the upper part of the visible area (not just barely above the keyboard),
+  // so there's room to see what's already written above the line you're typing on.
+  const keepCaretVisible = () => {
+    const ta = root.querySelector('#raw');
+    if (!ta || document.activeElement !== ta) return;
+    const visible = vv ? vv.height : window.innerHeight;
+    const taRect = ta.getBoundingClientRect();
+    const lineH = parseFloat(getComputedStyle(ta).lineHeight) || 20;
+    const caretTop = taRect.top + caretOffset(ta);
+    const target = visible * 0.3;
+    const delta = caretTop - target;
+    if (Math.abs(delta) < lineH * 0.5) return; // already close enough; avoid jitter
+    sc.scrollTop = Math.max(0, Math.min(sc.scrollHeight - sc.clientHeight, sc.scrollTop + delta));
+  };
 
   // Flat list of editable lines across sections.
   let sections = [], lines = [];
@@ -192,7 +227,7 @@ export async function render(root, params) {
 
   on('input', onInput);
   function onInput(e) {
-    if (e.target.id === 'raw') { if (!onInput.pushed) { pushUndo(); onInput.pushed = true; } draft.body = e.target.value; root.querySelector('#undo').disabled = !undo.length; fitRaw(); }
+    if (e.target.id === 'raw') { if (!onInput.pushed) { pushUndo(); onInput.pushed = true; } draft.body = e.target.value; root.querySelector('#undo').disabled = !undo.length; fitRaw(); keepCaretVisible(); }
     if (e.target.id === 'ti') draft.title = e.target.value;
     if (e.target.id === 'ar') draft.artist = e.target.value;
     if (e.target.id === 'tu') draft.tuning = e.target.value;
@@ -206,9 +241,11 @@ export async function render(root, params) {
     }
   });
 
+  on('keyup', e => { if (e.target.id === 'raw') keepCaretVisible(); });
   on('click', async e => {
+    if (e.target.id === 'raw') keepCaretVisible();
     const m = e.target.closest('[data-mode]');
-    if (m && m.dataset.mode !== mode) { if (mode === 'text') fromText(); mode = m.dataset.mode; sel = null; draw(); return; }
+    if (m && m.dataset.mode !== mode) { if (mode === 'text') fromText(); mode = m.dataset.mode; sel = null; draw(); if (mode === 'text') { const t = root.querySelector('#raw'); if (t) { t.addEventListener('focus', () => setTimeout(keepCaretVisible, 300), { once: true }); } } return; }
     const cp = e.target.closest('[data-cap]');
     if (cp) { capo = Math.max(0, Math.min(11, capo + Number(cp.dataset.cap))); const v = root.querySelector('#capov'); if (v) v.textContent = capo || 'None'; return; }
     const tg = e.target.closest('[data-tag]');
