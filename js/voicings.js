@@ -22,7 +22,10 @@ export function fromLibrary(data) {
     const tuning = v.tuning ? tuningKey(v.tuning) : '';
     // "song" (one title) scopes a shape to that song only, like a shape made for one cover.
     const song = v.song ? songKey(v.song) : '';
-    for (const n of new Set([v.name, ...(v.aliases || [])])) (out[n] = out[n] || []).push({ frets: v.frets, label: v.label || '', tuning, song });
+    // "alt": an extra shape, offered in every song but never the default, except in the songs it
+    // lists under "songs", where it comes first.
+    const alt = !!v.alt, songs = alt ? (v.songs || []).map(songKey) : [];
+    for (const n of new Set([v.name, ...(v.aliases || [])])) (out[n] = out[n] || []).push({ frets: v.frets, label: v.label || '', tuning, song, alt, songs });
   }
   return out;
 }
@@ -146,11 +149,14 @@ export function voicingsFor(name, { tuning = '', song = '' } = {}) {
   const lib = mine();
   // Shapes made for this song's tuning first, then Jeff's everyday shapes.
   const fits = s => (!s.tuning || s.tuning === tk) && (!s.song || s.song === sk);
-  for (const n of names(name)) (lib[n] || []).filter(s => s.song && fits(s)).forEach(s => push(toArr(s.frets), 'Your voicing · for this song' + (s.label ? ' · ' + s.label : ''), !!s.tuning));
-  for (const n of names(name)) (lib[n] || []).filter(s => !s.song && s.tuning && s.tuning === tk).forEach(s => push(toArr(s.frets), 'Your voicing · for this tuning' + (s.label ? ' · ' + s.label : ''), true));
-  for (const n of names(name)) (lib[n] || []).filter(s => !s.song && !s.tuning).forEach(s => push(toArr(s.frets || s), 'Your voicing' + (s.label ? ' · ' + s.label : '')));
+  const forSong = s => (s.song || (s.alt && sk && (s.songs || []).includes(sk))) && fits(s);
+  for (const n of names(name)) (lib[n] || []).filter(forSong).forEach(s => push(toArr(s.frets), 'Your voicing · for this song' + (s.label ? ' · ' + s.label : ''), !!s.tuning));
+  for (const n of names(name)) (lib[n] || []).filter(s => !s.song && !s.alt && s.tuning && s.tuning === tk).forEach(s => push(toArr(s.frets), 'Your voicing · for this tuning' + (s.label ? ' · ' + s.label : ''), true));
+  for (const n of names(name)) (lib[n] || []).filter(s => !s.song && !s.alt && !s.tuning).forEach(s => push(toArr(s.frets || s), 'Your voicing' + (s.label ? ' · ' + s.label : '')));
   const qualities = [c.quality, q];
   for (const n of names(name)) (OPEN[n] || []).forEach(s => push(toArr(s), ''));
+  // Extra shapes ("alt") come after the standard ones, so they never change a song's default.
+  for (const n of names(name)) (lib[n] || []).filter(s => s.alt && !s.song && fits(s)).forEach(s => push(toArr(s.frets), 'Your voicing · alternate' + (s.label ? ' · ' + s.label : ''), !!s.tuning));
   if (c.bass) {
     // Slash chord with no stored shape: build it from the main chord's shapes by putting the
     // bass note on the lowest string that can reach it (F 133211 -> F/A x03211). Only when no
