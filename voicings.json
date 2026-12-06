@@ -93,8 +93,8 @@
     {"name": "Cmaj7", "frets": ["x", 3, 2, 0, 0, 0], "alt": true, "songs": ["Title and Registration"], "notes": "Notes C E G B E (1, 3, 5, 7)."},
     {"name": "F#", "frets": [2, 4, 4, 3, 2, 2], "alt": true, "songs": ["Winter"], "notes": "Notes F# C# F# A# C# F#: E-shape barre at fret 2."},
     {"name": "Em7", "frets": [0, 2, 0, 0, 3, 3], "alt": true, "songs": ["Please Come Home"], "notes": "Notes E B D G D G (1, 5, b7, b3): low E open, B and high E at fret 3."},
-    {"name": "Em7(2)", "technical": "Em7/B", "frets": ["x", 2, 2, 0, 3, 3], "alt": true, "songs": ["Please Come Home"], "notes": "Notes B E G D G: Em7 with B in the bass (the chart's second Em7)."},
-    {"name": "Dsus?", "technical": "Dadd11/F#", "frets": [2, "x", 0, 2, 3, 3], "alt": true, "songs": ["Please Come Home"], "notes": "Notes F# D A D G: D with an added G over F#, so Dadd11/F# (the chart was unsure of the name)."},
-    {"name": "Am?", "technical": "Am(add11)/B", "frets": ["x", 2, 0, 2, 1, 0], "alt": true, "songs": ["Please Come Home"], "notes": "Notes B D A C E: Am with an added D over B (the chart was unsure of the name)."}
+    {"name": "Em7/B", "frets": ["x", 2, 2, 0, 3, 3], "alt": true, "songs": ["Please Come Home"], "notes": "Notes B E G D G: Em7 with B in the bass."},
+    {"name": "Dadd11/F#", "frets": [2, "x", 0, 2, 3, 3], "alt": true, "songs": ["Please Come Home"], "notes": "Notes F# D A D G: D with an added G over F#, so Dadd11/F#."},
+    {"name": "Am(add11)/B", "frets": ["x", 2, 0, 2, 1, 0], "alt": true, "songs": ["Please Come Home"], "notes": "Notes B D A C E: Am with an added D over B."}
   ]
 }
