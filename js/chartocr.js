@@ -18,6 +18,8 @@ const FIX = { Bn: 'Bm', Bn7: 'Bm7', Fit: 'F#', 'F#t': 'F#', Fi: 'F#', 'Fit,': 'F
 // A chord as written in a chart: G, F#m7, Dsus4, Cadd9, Em(add11)/B, G6/9, Bbsus2, N.C.
 export const CH = /^(N\.C\.|[A-G][#b]?(?:maj|min|m|dim|aug|sus|add|\+|°|ø)?\d*(?:(?:sus|add|maj|b|#)\d*)*(?:\([^)]*\))?(?:\/\d+)?(?:\/[A-G][#b]?)?)$/;
 const SPLIT = /[A-G][#b]?(?:maj|min|sus|add|dim|aug|m)?\d*(?:\/[A-G][#b]?)?/g;
+// "Bb" looks like a doubled letter (B, b) but it's B flat.
+const isFlatB = t => /^[Bb]b$/.test(t);
 const median = a => { const s = [...a].sort((x, y) => x - y); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 
 // One page's OCR lines -> [{top, bottom, ws: [[left, width, text]]}], sorted top to bottom,
@@ -47,7 +49,7 @@ function normTok(t, vocab) {
   if (!vocab.length || vocab.includes(t)) return [t];
   const low = new Map(vocab.map(v => [v.toLowerCase(), v]));
   if (low.has(t.toLowerCase())) return [low.get(t.toLowerCase())];
-  const m = t.match(/^([A-Ga-g])\1+$/i);
+  const m = !isFlatB(t) && t.match(/^([A-Ga-g])\1+$/i);
   if (m && vocab.includes(m[1].toUpperCase())) return [m[1].toUpperCase()];
   for (const v of [...vocab].sort((a, b) => b.length - a.length)) {
     if (t.length > v.length && t.slice(0, v.length).toLowerCase() === v.toLowerCase()) {
@@ -148,8 +150,8 @@ export function chartFromOcr(pages, { title = '' } = {}) {
     header = first.slice(0, ci);
     const names = first[ci + 1];
     if (names) {
-      // Case slips in the names: "Cc" and "c" are C.
-      const toks = names.ws.map(w => w[2]).map(t => { const m = t.match(/^([A-Ga-g])\1*$/i); return m ? m[1].toUpperCase() : t; });
+      // Case slips in the names: "Cc" and "c" are C. (Bb is B flat, never a doubled B.)
+      const toks = names.ws.map(w => w[2]).map(t => { if (isFlatB(t)) return 'Bb'; const m = t.match(/^([A-Ga-g])\1*$/i); return m ? m[1].toUpperCase() : t; });
       vocab = [...new Set(toks.filter(t => CH.test(t)))];
     }
     // Finger numbers: a line of digits (and x) only, within the next few lines.
