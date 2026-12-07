@@ -5,7 +5,7 @@ import { setChordLibrary, hasChordLibraryChoice } from './voicings.js';
 import { moveAllShapes } from './songshapes.js';
 import { pref, setPref, PREFS } from './prefs.js';
 
-export const APP_VERSION = '1.0.64';
+export const APP_VERSION = '1.0.65';
 
 const routes = [
   [/^#\/songs$/, () => import('./views/library.js')],

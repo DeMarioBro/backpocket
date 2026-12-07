@@ -88,6 +88,24 @@ export function prefersFlats(key, semis, chords) {
 
 // Suggest keys from chords (shape keys, as written). Returns e.g. ['G', 'Em'] when unsure
 // between a major key and its relative minor. Empty when nothing fits cleanly.
+// How well a song's chords fit a key: the share of chords (by count) whose root and quality
+// belong to it (sus and power chords count by root). 0 to 1.
+export function keyFit(chords, key) {
+  const k = parseKey(key); if (!k) return 0;
+  const i = k.minor ? (k.root + 3) % 12 : k.root; // a minor key uses its relative major's chords
+  const deg = [[0, ''], [2, 'm'], [4, 'm'], [5, ''], [7, ''], [9, 'm'], [11, 'd']].map(([d, q]) => ((i + d) % 12) + q);
+  let fit = 0, total = 0;
+  for (const ch of chords) {
+    const c = parseChord(ch); if (!c) continue;
+    total++;
+    const r = noteIndex(c.root);
+    if (/^(sus|5)/.test(c.quality)) { if (deg.some(d => d.replace(/[md]$/, '') === String(r))) fit++; continue; }
+    const q = /^(m(?!aj)|min|-)/.test(c.quality) ? 'm' : /^(dim|°|o)/.test(c.quality) ? 'd' : '';
+    if (deg.includes(r + q)) fit++;
+  }
+  return total ? fit / total : 0;
+}
+
 export function suggestKeys(chords) {
   const counts = {};
   for (const ch of chords) {

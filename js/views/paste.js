@@ -7,8 +7,13 @@ import { importText } from '../importer.js';
 import { parseKey, keyName } from '../theory.js';
 import { serializeBody } from '../chordpro.js';
 import { songHTML } from './common.js';
+import { miniDiagramSVG } from '../voicings.js';
+import { parseFretInput, fretText, songChords, defaultShape, libraryNamesFor } from '../pdfshapes.js';
 
 let pending = '';
+// A PDF picked from the Add Song sheet, read when this screen opens.
+let pendingPdf = null;
+export function startPdf(file) { pendingPdf = file; }
 
 export async function render(root) {
   let result = null;
@@ -27,7 +32,11 @@ export async function render(root) {
           <button class="btn secondary" id="clip" style="flex:1">Paste from Clipboard</button>
           <button class="btn" id="read" style="flex:1">Read Song</button>
         </div>
+        <div class="group-h" style="margin-top:22px">Or a PDF</div>
+        <div style="padding:0 16px"><label class="btn secondary block" style="display:block;text-align:center">Import a PDF<input type="file" id="pdf" accept="application/pdf,.pdf" hidden></label></div>
+        <div class="group-f">An Ultimate Guitar PDF (Download PDF in the UG app). It's read on this device; the first time downloads the reader (about 9 MB).</div>
       </div>`;
+    v.querySelector('#pdf').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; if (f) readPdfFile(f); });
     v.querySelector('#txt').addEventListener('input', e => { pending = e.target.value; });
     v.querySelector('#clip').addEventListener('click', async () => {
       try {
@@ -53,6 +62,64 @@ export async function render(root) {
     if (!result.sections.length) { toast(shortcut ? 'The shortcut found no song on that page' : 'No song found in that text'); return; }
     result.names = result.sections.map(s => s.name);
     drawReview();
+  }
+
+  // A PDF: read it on the device, then the same review as a paste, plus a Chord shapes step.
+  async function readPdfFile(file) {
+    const name = esc(file.name.replace(/\.pdf$/i, ''));
+    const show = (msg, frac) => {
+      v.innerHTML = `<div class="navbar"><span class="spacer"></span></div><div class="scroll"><h1 class="largetitle">Reading PDF</h1>
+        <div class="subtitle">${name}</div>
+        <div style="padding:8px 16px"><div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round((frac || 0) * 100)}"><i style="width:${Math.round((frac || 0) * 100)}%"></i></div>
+        <div class="group-f" style="padding:10px 0" id="pmsg">${esc(msg)}</div></div></div>`;
+    };
+    show('Getting the reader ready…', 0.02);
+    let chart;
+    try {
+      const { readPdf } = await import('../pdfimport.js');
+      chart = await readPdf(file, st => {
+        if (st.stage === 'engines') show('Getting the reader ready… (the first time downloads about 9 MB)', 0.04);
+        else show(`Reading page ${st.page} of ${st.pages}…`, ((st.page - 1) + (st.progress || 0)) / st.pages);
+      });
+    } catch (err) {
+      console.error(err);
+      drawPaste();
+      toast(navigator.onLine === false ? 'The PDF reader needs a connection the first time' : 'Couldn’t read that PDF');
+      return;
+    }
+    result = importText(chart.chordpro);
+    result.shortcut = null;
+    if (!result.sections.length) { drawPaste(); toast('No song found in that PDF'); return; }
+    result.names = result.sections.map(s => s.name);
+    result.pdf = { image: chart.diagramImage, pages: chart.pages, shapes: {} };
+    for (const c of songChords(result.body || serializeBody(result.sections))) {
+      const d = defaultShape(c, result.tuning);
+      result.pdf.shapes[c] = d ? fretText(d.frets) : '';
+    }
+    drawReview();
+  }
+
+  // One chord's row in the Chord shapes step: its diagram, the frets (editable), and a note.
+  function shapeRow(name) {
+    const txt = result.pdf.shapes[name] || '', f = parseFretInput(txt);
+    const d = defaultShape(name, result.tuning), lib = libraryNamesFor(f, name, result.tuning);
+    let note;
+    if (!txt) note = `<span style="color:var(--warn)">No shape yet. Enter frets from the picture above.</span>`;
+    else if (!f) note = `<span style="color:var(--warn)">Six strings, low to high, like 3-2-0-0-3-3.</span>`;
+    else if (lib.others.length) note = `<span style="color:var(--warn)">In your library as ${esc(lib.others.join(', '))}.</span>`;
+    else if (lib.same) note = 'Your voicing';
+    else if (d && fretText(d.frets) === fretText(f)) note = 'Built-in shape';
+    else note = 'New shape, saved with this song';
+    return `<div class="shaperow" data-row="${esc(name)}"><b class="sn">${esc(name)}</b><span class="smini">${f ? miniDiagramSVG(f) : '<span class="sdq">?</span>'}</span>
+      <div class="grow"><input data-shape="${esc(name)}" value="${esc(txt)}" placeholder="e.g. 3-2-0-0-3-3" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="${esc(name)} frets, low to high"><div class="snote">${note}</div></div></div>`;
+  }
+  function shapesHTML() {
+    if (!result.pdf) return '';
+    const names = Object.keys(result.pdf.shapes);
+    return `<div class="group-h">Chord shapes</div>
+      ${result.pdf.image ? `<div class="diagrampic"><img src="${result.pdf.image}" alt="The chord diagrams from the PDF"></div>` : ''}
+      <div class="group shapes">${names.map(shapeRow).join('') || '<div class="flag"><div class="grow">No chords found.</div></div>'}</div>
+      <div class="group-f">Frets low to high, x for muted. Check each against the picture; your library's shapes are filled in where it has them.</div>`;
   }
 
   function shortcutHelp() {
@@ -98,7 +165,7 @@ export async function render(root) {
     v.innerHTML = `
       <div class="navbar"><button class="nb" id="back">Back</button><div class="title">New Song</div><button class="nb strong" id="save">Save</button></div>
       <div class="scroll" style="padding-bottom:40px">
-        <div class="group-h">Read from your paste</div>
+        <div class="group-h">${r.pdf ? `Read from the PDF (${r.pdf.pages} ${r.pdf.pages === 1 ? 'page' : 'pages'})` : 'Read from your paste'}</div>
         <div class="group">
           <div class="field"><label for="ti">Title</label><input id="ti" value="${esc(r.title)}" placeholder="Song title"></div>
           <div class="field"><label for="ar">Artist</label><input id="ar" value="${esc(r.artist)}" placeholder="Artist"></div>
@@ -113,6 +180,7 @@ export async function render(root) {
           ${!r.key ? `<div class="flag"><span class="ic">${icon.warn}</span><div class="grow">The paste doesn’t state a key. ${r.keySuggestions.length ? 'Pick one above' : 'Type it above'} so transposing spells chords correctly.</div></div>` : ''}
         </div>` : ''}
         ${done.length ? `<div class="group-h">Cleaned up automatically</div><div class="group">${done.map(d => `<div class="flag"><span class="ic">${icon.check}</span><div class="grow">${esc(d)}</div></div>`).join('')}</div>` : ''}
+        ${shapesHTML()}
         ${r.shortcut ? `<div class="group-f" style="padding:14px 32px 0">From the Ultimate Guitar shortcut (${esc(r.shortcut.source)}).</div>` : ''}
         <div class="group-h">Preview</div>
         <div class="preview songtext" style="--fs:15px">${songHTML(preview, { tappable: false, strip: false })}</div>
@@ -142,9 +210,16 @@ export async function render(root) {
     if (kb) { readFields(); result.key = kb.dataset.key; drawReview(); return; }
     if (e.target.closest('#save')) {
       readFields();
+      // From a PDF: the shapes checked in the Chord shapes step go on the song as its picks.
+      const voicings = {};
+      if (result.pdf) {
+        const bad = Object.entries(result.pdf.shapes).filter(([, t]) => t && !parseFretInput(t)).map(([n]) => n);
+        if (bad.length) { toast(`Fix the frets for ${bad.join(', ')}, or clear ${bad.length === 1 ? 'it' : 'them'}`); return; }
+        for (const [n, t] of Object.entries(result.pdf.shapes)) { const f = parseFretInput(t); if (f) voicings[n] = f.join(','); }
+      }
       const song = db.newSong({
         title: result.title.trim() || 'Untitled', artist: result.artist.trim(), key: result.key, capo: result.capo,
-        tuning: result.tuning.trim() || 'Standard', body: bodyWithNames(), tags: result.artist.trim() ? ['Review', 'Cover'] : ['Review']
+        tuning: result.tuning.trim() || 'Standard', body: bodyWithNames(), tags: result.artist.trim() ? ['Review', 'Cover'] : ['Review'], voicings
       });
       await db.saveSong(song);
       pending = '';
@@ -153,6 +228,15 @@ export async function render(root) {
     }
   });
   v.addEventListener('input', e => {
+    const sh = e.target.dataset.shape;
+    if (sh !== undefined && result && result.pdf) {
+      result.pdf.shapes[sh] = e.target.value;
+      const row = e.target.closest('.shaperow');
+      const fresh = document.createElement('div'); fresh.innerHTML = shapeRow(sh);
+      row.querySelector('.smini').innerHTML = fresh.querySelector('.smini').innerHTML;
+      row.querySelector('.snote').innerHTML = fresh.querySelector('.snote').innerHTML;
+      return;
+    }
     const n = e.target.dataset.name;
     if (n !== undefined) result.names[Number(n)] = e.target.value.trim();
   });
@@ -167,5 +251,5 @@ export async function render(root) {
     else if (k !== null && !k.trim()) result.key = '';
   }
 
-  drawPaste();
+  if (pendingPdf) { const f = pendingPdf; pendingPdf = null; readPdfFile(f); } else drawPaste();
 }

@@ -1,6 +1,7 @@
 // Songs: search, tag and favorite filters, a sort menu, and the list (one column on every device).
 import * as db from '../db.js';
 import { esc, icon, sheet, fmtDate } from '../ui.js';
+import { go } from '../app.js';
 import { TAGS, songMeta } from './common.js';
 import { pref, setPref } from '../prefs.js';
 
@@ -89,8 +90,13 @@ export async function render(root) {
     const s = sheet(`<div class="grabber"></div><div class="sheet-h"><h3>Add a Song</h3><button class="xbtn" data-close aria-label="Close">${icon.x}</button></div>
       <div class="sheet-b"><div class="group" style="margin:0">
         <a class="row" href="#/paste"><span class="body"><span class="grow"><span class="t" style="display:block">Paste from Ultimate Guitar</span><span class="s" style="display:block">Copy the song text on their website, then paste</span></span>${icon.chev}</span></a>
+        <label class="row" style="cursor:pointer"><span class="body"><span class="grow"><span class="t" style="display:block">Import a PDF</span><span class="s" style="display:block">An Ultimate Guitar PDF, read on this device. You check the chord shapes before saving.</span></span></span><input type="file" id="pdfin" accept="application/pdf,.pdf" hidden></label>
         <a class="row" href="#/new"><span class="body"><span class="grow"><span class="t" style="display:block">Write a New Song</span><span class="s" style="display:block">Type or paste your own lyrics, then add chords</span></span>${icon.chev}</span></a>
       </div></div>`);
     s.el.addEventListener('click', e => { if (e.target.closest('a')) s.close(); });
+    s.el.querySelector('#pdfin').addEventListener('change', async e => {
+      const f = e.target.files && e.target.files[0]; if (!f) return;
+      (await import('./paste.js')).startPdf(f); s.close(); go('#/paste');
+    });
   });
 }

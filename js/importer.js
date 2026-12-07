@@ -1,7 +1,7 @@
 // Back Pocket — paste importer. Turns text copied from an Ultimate Guitar page
 // (or any chords-over-lyrics text, or ChordPro) into a song.
 import { serializeBody, parseBody } from './chordpro.js';
-import { suggestKeys, chordsIn, parseKey, keyName, isNoChord } from './theory.js';
+import { suggestKeys, chordsIn, parseKey, keyName, isNoChord, keyFit } from './theory.js';
 import { shapesFromSound } from './pitch.js';
 import { tuningShift } from './voicings.js';
 
@@ -237,9 +237,10 @@ export function importText(raw) {
     // With a capo or a lowered tuning, a stated key may be the sounding key. If the chords only
     // fit the key once those are taken off, use the shape key the chords are written in.
     const capo = song.capo || 0, tuning = song.tuning || '';
-    if ((capo || tuningShift(tuning) !== null) && suggestions.length && !suggestions.includes(key)) {
+    // The chords decide: whichever key they fit better, as stated or with the capo/tuning taken off.
+    if ((capo || tuningShift(tuning) !== null) && !suggestions.includes(key)) {
       const shape = shapesFromSound(key, { capo, tuning });
-      if (suggestions.includes(shape)) key = shape;
+      if (suggestions.includes(shape) || keyFit(chords, shape) > keyFit(chords, key)) key = shape;
     }
   }
   return {

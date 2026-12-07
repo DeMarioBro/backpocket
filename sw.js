@@ -1,6 +1,9 @@
 // Back Pocket service worker: keeps the app working offline and updates it
 // the next time it's opened with an internet connection.
-const VERSION = 'bp-c6bb07b5da';
+// The PDF import engines (vendor/) live in their own cache, kept across app updates: they're big
+// and rarely change. Bump VENDOR when they do.
+const VENDOR = 'bp-vendor-1';
+const VERSION = 'bp-ab7c0fdea8';
 const FILES = [
   './',
   'css/app.css',
@@ -10,9 +13,12 @@ const FILES = [
   'index.html',
   'js/app.js',
   'js/backup.js',
+  'js/chartocr.js',
   'js/chordpro.js',
   'js/db.js',
   'js/importer.js',
+  'js/pdfimport.js',
+  'js/pdfshapes.js',
   'js/pitch.js',
   'js/pluck.js',
   'js/prefs.js',
@@ -49,7 +55,7 @@ self.addEventListener('install', e => {
 });
 
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== VERSION && k !== VENDOR).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
 self.addEventListener('message', e => { if (e.data === 'skipWaiting') self.skipWaiting(); });
@@ -58,6 +64,13 @@ self.addEventListener('message', e => { if (e.data === 'skipWaiting') self.skipW
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  if (new URL(req.url).pathname.includes('/vendor/')) {
+    e.respondWith(caches.open(VENDOR).then(c => c.match(req, { ignoreSearch: true }).then(hit => hit || fetch(req).then(res => {
+      if (res.ok) c.put(req, res.clone());
+      return res;
+    }))));
+    return;
+  }
   // The voicings library changes between app releases, so get the newest copy when online.
   if (new URL(req.url).pathname.endsWith('/voicings.json')) {
     e.respondWith(fetch(req).then(res => {
