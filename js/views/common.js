@@ -4,6 +4,7 @@ import { parseBody, layoutLine } from '../chordpro.js';
 import { transposeChord, prefersFlats, chordsIn, transposeKey, isNoChord } from '../theory.js';
 import { songVoicings, pickIndex, miniDiagramSVG } from '../voicings.js';
 import { pref, setPref } from '../prefs.js';
+import { pitchLine } from '../pitch.js';
 
 // Review: freshly imported, still needs a look (chords, zoom, scroll speed). Remove it when the song is in shape.
 export const TAGS = ['Learning', 'Gig-ready', 'Review', 'Cover', 'Original'];
@@ -35,8 +36,7 @@ export function scrollFraction(el) { const max = el.scrollHeight - el.clientHeig
 
 export function songMeta(s) {
   const who = s.artist || (s.tags?.includes('Original') ? 'Original' : '');
-  const extra = s.capo ? `Capo ${s.capo}` : (s.key ? `Key of ${transposeKey(s.key, s.transpose || 0)}` : '');
-  return [who, extra].filter(Boolean).join(' · ');
+  return [who, pitchLine(s)].filter(Boolean).join(' · ');
 }
 
 export const byTitle = (a, b) => (a.title || '').localeCompare(b.title || '', undefined, { sensitivity: 'base' });

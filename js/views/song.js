@@ -11,6 +11,7 @@ import { strum } from '../pluck.js';
 import { substitutions, swapChord } from '../subs.js';
 import { buildShare, shareName, sendFile } from '../backup.js';
 import { pref, setPref } from '../prefs.js';
+import { songPitch, pitchChips, capoOptions, keyChoices } from '../pitch.js';
 
 const BASE_PX = 17;
 
@@ -59,13 +60,8 @@ export async function render(root, [id], query) {
 
     function headHTML(s = song, peek = false, peekIdx = setIdx) {
       const details = detailsOpen && !peek;
-      const t = s.transpose || 0, capo = s.capo || 0;
-      const shapeKey = s.key ? transposeKey(s.key, t) : '';
-      const sound = s.key ? transposeKey(s.key, t + capo) : '';
-      const chips = [];
-      if (capo) chips.push(`Capo ${capo}${shapeKey ? ` · ${shapeKey} shapes` : ''}`);
-      if (capo && sound) chips.push(`Sounds like ${sound}`);
-      if (!capo && shapeKey) chips.push(`Key of ${shapeKey}`);
+      const t = s.transpose || 0, pitch = songPitch(s);
+      const chips = pitchChips(s);
       if (!isStandardTuning(s.tuning)) chips.push('Tuning: ' + tuningLabel(s.tuning));
       const sugg = !s.key ? suggestKeys(chordsIn(s.body)) : [];
       return `
@@ -87,6 +83,7 @@ export async function render(root, [id], query) {
             ${landscape ? '' : `<span class="tgroup">${t ? `<button class="tval" data-act="treset" aria-label="Transposed ${t > 0 ? '+' + t : t}. Tap to reset">Tr <b>${t > 0 ? '+' + t : t}</b></button>` : `<b class="tval" aria-label="Not transposed">0</b>`}<span class="stepper"><button data-act="tdown" aria-label="Transpose down">−</button><i></i><button data-act="tup" aria-label="Transpose up">+</button></span></span>`}</div>
           ${details ? `<div class="details">
             <div class="drow"><span class="k">Key (as written)</span>${s.key ? `<input id="keyin" value="${esc(s.key)}" aria-label="Key" autocomplete="off">` : (sugg.length ? sugg.map(k => `<button class="chip small tint" data-key="${esc(k)}">${esc(k)}</button>`).join('') + `<input id="keyin" placeholder="Set" aria-label="Key" style="width:56px">` : `<input id="keyin" placeholder="Not set" aria-label="Key">`)}</div>
+            <div class="drow"><span class="k">Sounds like</span>${pitch.sound ? `<button data-act="keypick" aria-label="Sounds like ${esc(pitch.sound)}. Pick a key to play in" style="color:var(--tint);font-size:15px">${esc(pitch.sound)} ›</button>` : `<span style="color:var(--secondary);font-size:15px">Set the key first</span>`}</div>
             <div class="drow"><span class="k">Tuning</span><button data-act="tuning" style="color:var(--tint);font-size:15px">${esc(tuningLabel(s.tuning))} ›</button></div>
             <div class="drow" style="flex-wrap:wrap;padding:8px 0;gap:6px"><span class="k" style="flex-basis:100%">Tags</span>${TAGS.map(tg => `<button class="chip small${(s.tags || []).includes(tg) ? ' on' : ''}" data-tagt="${tg}">${tg}</button>`).join('')}</div>
           </div>` : ''}
@@ -167,6 +164,7 @@ export async function render(root, [id], query) {
         case 'details': detailsOpen = !detailsOpen; drawHead(); break;
         case 'capoon': detailsOpen = true; await save({ capo: 1 }); drawHead(); break;
         case 'tuning': openTuning(); break;
+        case 'keypick': openKeyPicker(); break;
         case 'play': scroller.toggle(); showHud(`${scroller.playing ? 'Playing' : 'Paused'} · ${song.speed || 100}%`); break;
         case 'slower': setSpeed((song.speed || 100) - step); showHud(`Slower · ${song.speed}%`); break;
         case 'faster': setSpeed((song.speed || 100) + step); showHud(`Faster · ${song.speed}%`); break;
@@ -263,6 +261,31 @@ export async function render(root, [id], query) {
         const p = e.target.closest('[data-preset]'); if (p) { notes = p.dataset.preset.split(' '); draw(); return; }
         const b = e.target.closest('[data-str]'); if (b) { const i = Number(b.dataset.str); notes[i] = shiftNote(notes[i], Number(b.dataset.d)); draw(); return; }
         if (e.target.closest('#tdone')) { sh.close(); await saveContent({ tuning: tuningString(notes) }); drawHead(); }
+      });
+    }
+
+    // Sounds like: pick the key you want to hear (to suit your voice, or the band), then one of the
+    // ways to get there. Choosing one sets capo and transpose together; the key as written stays.
+    function openKeyPicker() {
+      let want = songPitch(song).sound;
+      if (!want) return;
+      const sh = sheet(`<div class="grabber"></div><div class="sheet-h"><h3>Sounds like</h3><button class="xbtn" data-close aria-label="Close">${icon.x}</button></div><div class="sheet-b" id="kb"></div>`);
+      const draw = () => {
+        const opts = capoOptions(song, want);
+        sh.el.querySelector('#kb').innerHTML = `
+          <div class="chips keychips" style="padding:0 0 12px;flex-wrap:wrap" role="group" aria-label="Key to hear">${keyChoices(song).map(k => `<button class="chip small${k === want ? ' on' : ''}" data-want="${esc(k)}">${esc(k)}</button>`).join('')}</div>
+          <div class="group" style="margin:0">${opts.map((o, i) => `<button class="field" data-opt="${i}" style="width:100%;text-align:left"><span style="flex:1">${o.capo ? `Capo ${o.capo}` : 'No capo'} · <b>${esc(o.shapes)}</b> shapes</span>${o.current ? '<span style="color:var(--secondary)">Now</span>' : ''}</button>`).join('')}</div>
+          <div class="group-f" style="padding-left:4px">Easiest shapes first. Choosing one sets the capo and transpose; the key as written stays ${esc(song.key)}.${songPitch(song).shift ? ` Includes the ${esc(tuningLabel(song.tuning).toLowerCase())} tuning.` : ''}</div>`;
+        sh.el._opts = opts;
+      };
+      draw();
+      sh.el.addEventListener('click', async e => {
+        const w = e.target.closest('[data-want]'); if (w) { want = w.dataset.want; draw(); return; }
+        const b = e.target.closest('[data-opt]'); if (!b) return;
+        const o = sh.el._opts[Number(b.dataset.opt)];
+        sh.close();
+        await save({ capo: o.capo, transpose: o.transpose }); drawHead(); drawBody();
+        toast(`${o.capo ? `Capo ${o.capo}` : 'No capo'} · ${o.shapes} shapes · sounds like ${want}`);
       });
     }
 

@@ -7,6 +7,7 @@ import { songHTML, stripDz } from './common.js';
 import { AutoScroller, pinchZoom, keepAwake, pageSwipe, clampSpeed } from './playback.js';
 import { isStandardTuning, tuningLabel } from '../theory.js';
 import { pref } from '../prefs.js';
+import { pitchChips } from '../pitch.js';
 
 const BASE_PX = 17; // same as the song view, so a song's zoom looks identical in both
 
@@ -19,7 +20,7 @@ export async function render(root, [id], query) {
   const step = pref('speedStep');
   // Title (same size as the song view), artist under it, then capo / tuning / set position.
   const info = (s, i) => {
-    const meta = [s.capo ? `Capo ${s.capo}` : '', isStandardTuning(s.tuning) ? '' : 'Tuning: ' + esc(tuningLabel(s.tuning)), set ? `${i + 1} of ${setIds.length}` : ''].filter(Boolean).join(' · ');
+    const meta = [...pitchChips(s).map(esc), isStandardTuning(s.tuning) ? '' : 'Tuning: ' + esc(tuningLabel(s.tuning)), set ? `${i + 1} of ${setIds.length}` : ''].filter(Boolean).join(' · ');
     return `<span class="sttitle">${esc(s.title || '')}</span>${s.artist ? `<span class="startist">${esc(s.artist)}</span>` : ''}${meta ? `<span class="stmeta">${meta}</span>` : ''}`;
   };
   const exitHref = `#/song/${id}${set ? `?set=${set.id}&i=${setIdx}` : ''}`;

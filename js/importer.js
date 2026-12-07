@@ -1,7 +1,9 @@
 // Back Pocket — paste importer. Turns text copied from an Ultimate Guitar page
 // (or any chords-over-lyrics text, or ChordPro) into a song.
 import { serializeBody, parseBody } from './chordpro.js';
-import { suggestKeys, chordsIn, parseKey, transposeKey, keyName, isNoChord } from './theory.js';
+import { suggestKeys, chordsIn, parseKey, keyName, isNoChord } from './theory.js';
+import { shapesFromSound } from './pitch.js';
+import { tuningShift } from './voicings.js';
 
 
 const QUALITY = '(?:maj|min|dim|aug|sus|add|m(?!aj)|M|\\+|°|ø|\\d|[#b](?=\\d)|\\(|\\))*';
@@ -232,11 +234,11 @@ export function importText(raw) {
   const stated = parseKey(song.key);
   if (stated) {
     key = keyName(stated);
-    // With a capo, a stated key may be the sounding key. If the chords only fit
-    // the key once the capo is taken off, use the shape key the chords are written in.
-    const capo = song.capo || 0;
-    if (capo && suggestions.length && !suggestions.includes(key)) {
-      const shape = transposeKey(key, -capo);
+    // With a capo or a lowered tuning, a stated key may be the sounding key. If the chords only
+    // fit the key once those are taken off, use the shape key the chords are written in.
+    const capo = song.capo || 0, tuning = song.tuning || '';
+    if ((capo || tuningShift(tuning) !== null) && suggestions.length && !suggestions.includes(key)) {
+      const shape = shapesFromSound(key, { capo, tuning });
       if (suggestions.includes(shape)) key = shape;
     }
   }

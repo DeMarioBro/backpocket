@@ -1,6 +1,6 @@
 // Back Pocket service worker: keeps the app working offline and updates it
 // the next time it's opened with an internet connection.
-const VERSION = 'bp-04bfc63035';
+const VERSION = 'bp-786e327be9';
 const FILES = [
   './',
   'css/app.css',
@@ -13,6 +13,7 @@ const FILES = [
   'js/chordpro.js',
   'js/db.js',
   'js/importer.js',
+  'js/pitch.js',
   'js/pluck.js',
   'js/prefs.js',
   'js/songshapes.js',
