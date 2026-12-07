@@ -2,6 +2,7 @@
 // Frets are listed low E to high E; 'x' = muted, 0 = open.
 
 import { noteIndex, parseChord, noteName, parseTuning, tuningString } from './theory.js';
+import { pref, setPref } from './prefs.js';
 
 // Jeff's own shapes come first, labeled "Your voicing".
 // voicings.json (next to index.html) is the source of truth; this copy is only a
@@ -116,11 +117,11 @@ export function libraryEntries() {
 // Names of the chords in Jeff's own library (voicings.json), for substitution ideas.
 let PRIMARY = null; // main names only (not aliases like Emadd2 for Em(add9))
 // 'jeff' = Jeff's voicings first (voicings.json); 'builtin' = standard shapes only, for anyone
-// else using the app. Kept in localStorage too so it's known before anything draws.
-let LIB = (() => { try { return localStorage.getItem('bp-chordlib') || ''; } catch (e) { return ''; } })();
+// else using the app. A device preference (prefs.js), known before anything draws.
+let LIB = pref('chordLibrary');
 export function chordLibrary() { return LIB || 'jeff'; }
 export function hasChordLibraryChoice() { return !!LIB; }
-export function setChordLibrary(v) { LIB = v === 'builtin' ? 'builtin' : 'jeff'; try { localStorage.setItem('bp-chordlib', LIB); } catch (e) { /* private mode */ } }
+export function setChordLibrary(v) { LIB = v === 'builtin' ? 'builtin' : 'jeff'; setPref('chordLibrary', LIB); }
 const mine = () => (chordLibrary() === 'jeff' ? YOURS : {});
 export function libraryNames(tuning = '') {
   if (chordLibrary() !== 'jeff') return [];

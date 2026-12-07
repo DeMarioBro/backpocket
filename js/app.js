@@ -3,8 +3,9 @@ import * as db from './db.js';
 import { toast } from './ui.js';
 import { setChordLibrary, hasChordLibraryChoice } from './voicings.js';
 import { moveAllShapes } from './songshapes.js';
+import { pref, setPref, PREFS } from './prefs.js';
 
-export const APP_VERSION = '1.0.61';
+export const APP_VERSION = '1.0.62';
 
 const routes = [
   [/^#\/songs$/, () => import('./views/library.js')],
@@ -77,7 +78,7 @@ export function applyTheme(pref) {
   document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.remove());
   const tc = document.createElement('meta'); tc.name = 'theme-color'; tc.content = dark ? '#050505' : '#FEFDFB';
   document.head.append(tc);
-  try { localStorage.setItem('bp-theme', themePref); } catch (e) { /* private mode */ }
+  setPref('theme', themePref);
   if (themeReady && was && was !== document.documentElement.dataset.theme && isHomeScreenApp() && !state.playing) {
     setTimeout(() => location.reload(), 150);
   }
@@ -93,16 +94,24 @@ document.addEventListener('gesturestart', e => e.preventDefault());
 document.addEventListener('dblclick', e => e.preventDefault(), { passive: false });
 
 async function start() {
-  applyTheme(await db.getSetting('theme', 'auto'));
+  // 1.0.62: text size, speed and diagram size move out of the songs to this device. First, before
+  // anything saves a song (saving now leaves them out).
+  try { await db.moveViewsToDevice(); } catch (e) { /* songs open with this device's defaults */ }
+  // 1.0.62: device preferences once kept in the database move to prefs.js (one place).
+  try {
+    const old = { theme: 'theme', chordLibrary: 'chordLib', speedStep: 'speedStep', sidebar: 'sidebar', lastExport: 'lastExport' };
+    for (const [name, k] of Object.entries(old)) {
+      const v = await db.getSetting(k, undefined);
+      if (v === undefined) continue;
+      if (localStorage.getItem(PREFS[name].key) == null) setPref(name, v);
+      await db.del('settings', k);
+    }
+  } catch (e) { /* keep the defaults */ }
+  applyTheme(pref('theme'));
   // Chord library default: an existing library (Jeff's devices) keeps Jeff's shapes; a brand-new
   // install (a friend trying the app) starts with built-in shapes. Changeable in the gear screen.
   try {
-    const saved = await db.getSetting('chordLib', null);
-    if (saved) setChordLibrary(saved);
-    else if (!hasChordLibraryChoice()) {
-      const pick = (await db.getAll('songs')).length ? 'jeff' : 'builtin';
-      setChordLibrary(pick); await db.setSetting('chordLib', pick);
-    }
+    if (!hasChordLibraryChoice()) setChordLibrary((await db.getAll('songs')).length ? 'jeff' : 'builtin');
   } catch (e) { /* keep the default */ }
   // The Unchecked tag was renamed Review (1.0.24). Rename it on any song that still has it,
   // including songs that arrive later from an older backup file.

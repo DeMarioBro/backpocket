@@ -5,10 +5,12 @@ import { esc, icon, toast, fmtDate } from '../ui.js';
 import { buildExport, fileName, parseFile, deviceName, sendFile } from '../backup.js';
 import { chordLibrary, setChordLibrary, libraryEntries } from '../voicings.js';
 import { moveAllShapes } from '../songshapes.js';
+import { pref, setPref } from '../prefs.js';
 
 export async function render(root) {
-  const [songs, sets, lastExport, theme, step] = await Promise.all([
-    db.getAll('songs'), db.getAll('setlists'), db.getSetting('lastExport', null), db.getSetting('theme', 'auto'), db.getSetting('speedStep', 5)
+  const lastExport = pref('lastExport') || null, theme = pref('theme'), step = pref('speedStep');
+  const [songs, sets] = await Promise.all([
+    db.getAll('songs'), db.getAll('setlists')
   ]);
   const dev = deviceName();
   const devLabel = dev === 'browser' ? 'this device' : 'this ' + dev;
@@ -50,15 +52,15 @@ export async function render(root) {
 
   v.addEventListener('click', async e => {
     const th = e.target.closest("[data-thm]");
-    if (th) { await db.setSetting('theme', th.dataset.thm); applyTheme(th.dataset.thm); v.querySelectorAll("[data-thm]").forEach(b => b.classList.toggle('on', b === th)); return; }
+    if (th) { setPref('theme', th.dataset.thm); applyTheme(th.dataset.thm); v.querySelectorAll("[data-thm]").forEach(b => b.classList.toggle('on', b === th)); return; }
     const lb = e.target.closest('[data-lib]');
-    if (lb) { setChordLibrary(lb.dataset.lib); await db.setSetting('chordLib', lb.dataset.lib); try { await moveAllShapes(); } catch (err) { /* picks stay as they are */ } v.querySelectorAll('[data-lib]').forEach(b => b.classList.toggle('on', b === lb)); toast(lb.dataset.lib === 'jeff' ? "Using Jeff's chord library" : 'Using built-in chord shapes'); return; }
+    if (lb) { setChordLibrary(lb.dataset.lib); try { await moveAllShapes(); } catch (err) { /* picks stay as they are */ } v.querySelectorAll('[data-lib]').forEach(b => b.classList.toggle('on', b === lb)); toast(lb.dataset.lib === 'jeff' ? "Using Jeff's chord library" : 'Using built-in chord shapes'); return; }
     const st = e.target.closest('[data-step]');
-    if (st) { await db.setSetting('speedStep', Number(st.dataset.step)); v.querySelectorAll('[data-step]').forEach(b => b.classList.toggle('on', b === st)); return; }
+    if (st) { setPref('speedStep', Number(st.dataset.step)); v.querySelectorAll('[data-step]').forEach(b => b.classList.toggle('on', b === st)); return; }
     if (e.target.closest('#export')) {
       try {
         if (!(await sendFile(await buildExport(), fileName(), 'Back Pocket Library'))) return; // they closed the share sheet
-        await db.setSetting('lastExport', db.now());
+        setPref('lastExport', db.now());
         toast('Library exported');
         render(root);
       } catch (err) {

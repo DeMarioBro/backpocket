@@ -3,6 +3,7 @@ import { esc, icon } from '../ui.js';
 import { parseBody, layoutLine } from '../chordpro.js';
 import { transposeChord, prefersFlats, chordsIn, transposeKey, isNoChord } from '../theory.js';
 import { songVoicings, pickIndex, miniDiagramSVG } from '../voicings.js';
+import { pref, setPref } from '../prefs.js';
 
 // Review: freshly imported, still needs a look (chords, zoom, scroll speed). Remove it when the song is in shape.
 export const TAGS = ['Learning', 'Gig-ready', 'Review', 'Cover', 'Original'];
@@ -14,14 +15,13 @@ const scrollFracs = new Map();
 
 // Chord strip display: names or diagrams, shown or hidden. A personal choice kept on this
 // device only, so it never travels with a song or a backup file.
-const pref = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
-const setPref = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } };
+
 // A song's diagram size as a number for --dz ('auto' and missing both read as 1; 'auto' is drawn by CSS).
 export const stripDz = s => (typeof s.stripZoom === 'number' ? s.stripZoom : 1);
-export const stripMode = () => (pref('bp-strip', 'diagrams') === 'names' ? 'names' : 'diagrams');
-export const stripHidden = () => pref('bp-strip-hidden', '') === '1';
-export function setStripMode(m) { setPref('bp-strip', m === 'names' ? 'names' : 'diagrams'); }
-export function setStripHidden(h) { setPref('bp-strip-hidden', h ? '1' : ''); }
+export const stripMode = () => (pref('stripMode') === 'names' ? 'names' : 'diagrams');
+export const stripHidden = () => pref('stripHidden');
+export function setStripMode(m) { setPref('stripMode', m === 'names' ? 'names' : 'diagrams'); }
+export function setStripHidden(h) { setPref('stripHidden', !!h); }
 
 // The shape this song uses for a chord everywhere: its "every" pick, else the first choice.
 function songShape(song, name) {

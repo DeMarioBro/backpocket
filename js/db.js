@@ -2,6 +2,8 @@
 // Every song and set list has a unique id plus created/updated timestamps,
 // so automatic sync can be added later. Older versions of a song go to "history".
 
+import { VIEW_KEYS, songView, setSongView, dropSongView } from './prefs.js';
+
 const DB_NAME = 'backpocket';
 const DB_VERSION = 1;
 let dbp = null;
@@ -46,22 +48,52 @@ export function uid() {
 
 export const now = () => new Date().toISOString();
 
+// Text size, scroll speed and diagram size belong to this device (prefs.js songView), not the
+// song. Reading a song adds them; saving one leaves them out. So a merge, a restore or a shared
+// song file never carries them, and nothing else needs to know about them.
+export const withView = s => (s ? { ...s, ...songView(s.id) } : s);
+export const songOnly = s => { const o = { ...s }; for (const k of VIEW_KEYS) delete o[k]; return o; };
+const out = (store, s) => (store === 'songs' ? withView(s) : s);
+const into = (store, s) => (store === 'songs' ? songOnly(s) : s);
+
 export async function getAll(store) {
   const db = await open();
-  return req2p(db.transaction(store).objectStore(store).getAll());
+  return (await req2p(db.transaction(store).objectStore(store).getAll())).map(s => out(store, s));
 }
 
 export async function get(store, id) {
   const db = await open();
-  return req2p(db.transaction(store).objectStore(store).get(id));
+  return out(store, await req2p(db.transaction(store).objectStore(store).get(id)));
 }
 
 export function put(store, obj) {
-  return tx(store, 'readwrite', t => { t.objectStore(store).put(obj); return obj; });
+  return tx(store, 'readwrite', t => { t.objectStore(store).put(into(store, obj)); return obj; });
 }
 
 export function del(store, id) {
+  if (store === 'songs') dropSongView(id);
   return tx(store, 'readwrite', t => { t.objectStore(store).delete(id); });
+}
+
+// 1.0.62: text size, speed and diagram size used to be saved inside each song. Move them to this
+// device's store, once, before anything else saves a song. A song never pinched before keeps
+// 100% diagrams (older songs had no diagram size); 'auto' (this device's size for new songs) is
+// simply nothing saved.
+export async function moveViewsToDevice() {
+  const db = await open();
+  const all = await req2p(db.transaction('songs').objectStore('songs').getAll());
+  const old = all.filter(s => VIEW_KEYS.some(k => k in s));
+  if (!old.length) return 0;
+  for (const s of old) {
+    const v = {};
+    if (typeof s.zoom === 'number') v.zoom = s.zoom;
+    if (typeof s.speed === 'number') v.speed = s.speed;
+    if (typeof s.stripZoom === 'number') v.stripZoom = s.stripZoom;
+    else if (s.stripZoom === undefined) v.stripZoom = 1;
+    setSongView(s.id, v);
+  }
+  await tx('songs', 'readwrite', t => { for (const s of old) t.objectStore('songs').put(songOnly(s)); });
+  return old.length;
 }
 
 export function clear(store) {
@@ -76,7 +108,7 @@ export function newSong(fields = {}) {
   const t = now();
   return {
     id: uid(), title: '', artist: '', body: '', key: '', tuning: 'Standard', capo: 0, transpose: 0,
-    tags: [], favorite: false, zoom: 1, speed: 100, stripZoom: 'auto', voicings: {}, shapesOnSong: 1, createdAt: t, updatedAt: t, ...fields
+    tags: [], favorite: false, voicings: {}, shapesOnSong: 1, createdAt: t, updatedAt: t, ...fields
   };
 }
 
@@ -89,19 +121,24 @@ export async function saveSong(song, { touch = true } = {}) {
   if (touch && (!prev || changed)) next.updatedAt = now();
   if (!prev) next.createdAt = next.createdAt || now();
   await tx(['songs', 'history'], 'readwrite', t => {
-    t.objectStore('songs').put(next);
+    t.objectStore('songs').put(songOnly(next));
     if (changed) t.objectStore('history').add({ songId: prev.id, savedAt: now(), version: snapshot(prev) });
   });
   if (changed) trimHistory(song.id);
   return next;
 }
 
-// Playback settings (transpose, capo, zoom, speed, chosen shapes, favorite) save
-// without creating a history entry.
+// Playback settings (transpose, capo, chosen shapes, favorite) save without creating a history
+// entry. Text size, speed and diagram size in the same call go to this device only, and don't
+// count as a song change (no new settingsAt, so they never win a merge for anything else).
 export async function saveSettings(id, patch) {
   const s = await get('songs', id);
   if (!s) return null;
-  const next = { ...s, ...patch, settingsAt: now() };
+  const view = {}, rest = {};
+  for (const [k, v] of Object.entries(patch)) (VIEW_KEYS.includes(k) ? view : rest)[k] = v;
+  if (Object.keys(view).length) setSongView(id, view);
+  if (!Object.keys(rest).length) return { ...s, ...view };
+  const next = { ...s, ...rest, ...view, settingsAt: now() };
   await put('songs', next);
   return next;
 }
@@ -131,6 +168,7 @@ async function trimHistory(songId) {
 }
 
 export async function deleteSong(id) {
+  dropSongView(id);
   const hist = await historyFor(id);
   await tx(['songs', 'history'], 'readwrite', t => {
     t.objectStore('songs').delete(id);
@@ -152,7 +190,7 @@ export function writeLibrary({ clearFirst = false, songs = [], setlists = [], hi
   return tx(['songs', 'setlists', 'history'], 'readwrite', t => {
     const S = t.objectStore('songs'), L = t.objectStore('setlists'), H = t.objectStore('history');
     if (clearFirst) { S.clear(); L.clear(); H.clear(); }
-    for (const s of songs) S.put(s);
+    for (const s of songs) S.put(songOnly(s));
     for (const s of setlists) L.put(s);
     for (const h of history) H.put({ songId: h.songId, savedAt: h.savedAt, version: h.version, note: h.note });
   });

@@ -1,14 +1,18 @@
 // Back Pocket — export and import of the whole library as one file.
 import * as db from './db.js';
+import { allSongViews, restoreSongViews, VIEW_KEYS } from './prefs.js';
 
 export const FORMAT = 'backpocket';
 export const VERSION = 1;
 
 export async function buildExport() {
   const [songs, setlists, history] = await Promise.all([db.getAll('songs'), db.getAll('setlists'), db.allHistory()]);
+  // This device's text size, speed and diagram size ride along in their own section, used only
+  // when the file is restored on the same kind of device (iPhone to iPhone, iPad to iPad).
   return {
     format: FORMAT, version: VERSION, exportedAt: db.now(), from: deviceName(),
-    songs, setlists, history: history.map(({ hid, ...h }) => h)
+    songs: songs.map(db.songOnly), setlists, history: history.map(({ hid, ...h }) => h),
+    deviceViews: allSongViews()
   };
 }
 
@@ -23,7 +27,7 @@ export function deviceName() {
 // Personal bits stay behind: favorites, version history, and tags other than Cover/Original.
 // Zoom and scroll speed don't apply on the other end (the file isn't from their device).
 export function buildShare({ songs = [], setlists = [] }) {
-  const clean = s => ({ ...s, favorite: false, tags: (s.tags || []).filter(t => t === 'Cover' || t === 'Original') });
+  const clean = s => ({ ...db.songOnly(s), favorite: false, tags: (s.tags || []).filter(t => t === 'Cover' || t === 'Original') });
   return { format: FORMAT, version: VERSION, exportedAt: db.now(), from: 'shared', songs: songs.map(clean), setlists, history: [] };
 }
 export function shareName(title) { return `${String(title || 'Song').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() || 'Song'} (Back Pocket).json`; }
@@ -66,18 +70,16 @@ const settingsTime = s => Math.max(t(s.settingsAt), t(s.updatedAt));
 const SETTINGS = ['transpose', 'capo', 'voicings', 'voicingAt', 'favorite'];
 // shapesOnSong marks picks already moved onto the song (1.0.61). It always goes with the picks it
 // describes, so picks from a device that hasn't moved its shapes yet get moved after the merge.
-// Zoom and scroll speed belong to each device (bigger text on the iPad, say). A backup or merge
-// never moves them from one device to another. They are still in the file, so restoring a
-// backup on the same kind of device (iPhone to iPhone, iPad to iPad) brings them back.
-export const DEVICE_LOCAL = ['zoom', 'speed', 'stripZoom'];
-// A song new to this device starts at these. stripZoom 'auto' = this device's size for new songs.
-// A song already on this device keeps its own value, and an older song with no stripZoom stays that way.
-const DEFAULTS = { zoom: 1, speed: 100, stripZoom: 'auto' };
-const localValue = (l, k) => l[k] ?? (k === 'stripZoom' ? undefined : DEFAULTS[k]);
+// Text size, scroll speed and diagram size belong to each device and aren't part of a song any
+// more (prefs.js), so a merge never moves them. Files from before 1.0.62 still carry them inside
+// each song; they're ignored, except in a restore on the same kind of device (oldViews).
 const fromThisDevice = incoming => !!incoming.from && incoming.from === deviceName();
-function keepLocal(song, local) {
-  const out = { ...song };
-  for (const k of DEVICE_LOCAL) out[k] = local ? localValue(local, k) : DEFAULTS[k];
+function oldViews(songs) {
+  const out = {};
+  for (const s of songs) {
+    if (!VIEW_KEYS.some(k => k in s)) continue;
+    out[s.id] = { zoom: s.zoom, speed: s.speed, stripZoom: typeof s.stripZoom === 'number' ? s.stripZoom : s.stripZoom === undefined ? 1 : undefined };
+  }
   return out;
 }
 
@@ -104,12 +106,11 @@ export function planMerge(local, incoming) {
 // Merge: add what's new; where a song exists on both, the newer edit wins and the
 // older version goes into undo history. Playback settings follow whichever was set last.
 export function mergeRecords(local, incoming) {
-  const bySong = new Map(local.songs.map(s => [s.id, s]));
-  const same = fromThisDevice(incoming);
+  const bySong = new Map(local.songs.map(s => [s.id, db.songOnly(s)]));
   const songs = [], history = [];
-  for (const s of incoming.songs) {
-    const l = bySong.get(s.id);
-    if (!l) { songs.push(same ? s : keepLocal(s, null)); continue; }
+  for (const s0 of incoming.songs) {
+    const s = db.songOnly(s0), l = bySong.get(s.id);
+    if (!l) { songs.push(s); continue; }
     const contentWinner = t(s.updatedAt) > t(l.updatedAt) ? s : l;
     const loser = contentWinner === s ? l : s;
     const settingsWinner = settingsTime(s) > settingsTime(l) ? s : l;
@@ -117,7 +118,6 @@ export function mergeRecords(local, incoming) {
     for (const k of SETTINGS) if (settingsWinner[k] !== undefined) merged[k] = settingsWinner[k];
     merged.settingsAt = settingsWinner.settingsAt || merged.settingsAt;
     if (settingsWinner.shapesOnSong) merged.shapesOnSong = settingsWinner.shapesOnSong; else delete merged.shapesOnSong;
-    for (const k of DEVICE_LOCAL) merged[k] = localValue(l, k); // this device's zoom, speed and diagram size stay
     if (t(s.updatedAt) !== t(l.updatedAt)) history.push({ songId: s.id, savedAt: db.now(), version: db.snapshot(loser), note: 'Replaced by a newer version during import' });
     if (JSON.stringify(merged) !== JSON.stringify(l)) songs.push(merged);
   }
@@ -133,13 +133,19 @@ export async function applyMerge(incoming) {
   await db.writeLibrary(mergeRecords(local, incoming));
 }
 
-export function replaceRecords(local, incoming) {
-  if (fromThisDevice(incoming)) return incoming.songs;
-  const bySong = new Map(local.songs.map(s => [s.id, s]));
-  return incoming.songs.map(s => keepLocal(s, bySong.get(s.id)));
+// Replace: the file's songs, as they are. Returns the view settings this device should have
+// afterwards: the file's, when it came from the same kind of device; otherwise this device's own,
+// for the songs that are still here.
+export function replaceRecords(local, incoming, localViews = {}) {
+  const songs = incoming.songs.map(db.songOnly);
+  let views;
+  if (fromThisDevice(incoming)) views = incoming.deviceViews || oldViews(incoming.songs);
+  else { const ids = new Set(songs.map(s => s.id)); views = Object.fromEntries(Object.entries(localViews).filter(([id]) => ids.has(id))); }
+  return { songs, views };
 }
 
 export async function applyReplace(incoming) {
-  const songs = replaceRecords({ songs: await db.getAll('songs') }, incoming);
+  const { songs, views } = replaceRecords({ songs: await db.getAll('songs') }, incoming, allSongViews());
   await db.writeLibrary({ clearFirst: true, songs, setlists: incoming.setlists, history: incoming.history });
+  restoreSongViews(views);
 }

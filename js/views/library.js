@@ -2,13 +2,14 @@
 import * as db from '../db.js';
 import { esc, icon, sheet, fmtDate } from '../ui.js';
 import { TAGS, songMeta } from './common.js';
+import { pref, setPref } from '../prefs.js';
 
 const ui = { q: '', tag: 'All' };
 
 // Sort order, remembered on this device only (the iPad can stay on Recently Added while the phone stays on Title).
 const SORTS = [['title', 'Title (A–Z)', 'Title'], ['artist', 'Artist (A–Z)', 'Artist'], ['new', 'Recently Added', 'Newest First'], ['old', 'Oldest First', 'Oldest First']];
-const getSort = () => { try { const v = localStorage.getItem('bp-sort'); return SORTS.some(x => x[0] === v) ? v : 'title'; } catch (e) { return 'title'; } };
-const setSort = v => { try { localStorage.setItem('bp-sort', v); } catch (e) { /* private mode */ } };
+const getSort = () => { const v = pref('sort'); return SORTS.some(x => x[0] === v) ? v : 'title'; };
+const setSort = v => setPref('sort', v);
 const noThe = t => (t || '').replace(/^the\s+/i, '');
 const cmp = (a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' });
 // Date added: when the song was first created (it travels with the song, so both devices agree).

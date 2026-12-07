@@ -10,6 +10,7 @@ import { AutoScroller, pinchZoom, pageSwipe, slideIn, clampSpeed } from './playb
 import { strum } from '../pluck.js';
 import { substitutions, swapChord } from '../subs.js';
 import { buildShare, shareName, sendFile } from '../backup.js';
+import { pref, setPref } from '../prefs.js';
 
 const BASE_PX = 17;
 
@@ -20,8 +21,8 @@ export async function render(root, [id], query) {
   const setIds = set ? (set.songIds || []) : [];
   let setIdx = set ? (query.i !== undefined ? Number(query.i) : setIds.indexOf(id)) : -1;
   if (set && setIds[setIdx] !== id) setIdx = setIds.indexOf(id);
-  const step = await db.getSetting('speedStep', 5);
-  let sidebarOpen = await db.getSetting('sidebar', true);
+  const step = pref('speedStep');
+  let sidebarOpen = pref('sidebar');
   let sidebarMode = set ? 'set' : 'songs';
   let detailsOpen = false;
   let cleanups = [];
@@ -149,7 +150,7 @@ export async function render(root, [id], query) {
       if (sb) { go(sb.dataset.song); return; }
       const mode = e.target.closest('[data-sbmode]');
       if (mode) { sidebarMode = mode.dataset.sbmode; drawSidebar(); return; }
-      if (e.target.closest('#sbtoggle')) { sidebarOpen = !sidebarOpen; db.setSetting('sidebar', sidebarOpen); build(); return; }
+      if (e.target.closest('#sbtoggle')) { sidebarOpen = !sidebarOpen; setPref('sidebar', sidebarOpen); build(); return; }
       const a = e.target.closest('[data-act]'); if (!a) return;
       const t = song.transpose || 0, capo = song.capo || 0;
       switch (a.dataset.act) {
