@@ -6,7 +6,7 @@ import { chordMapper } from './views/common.js';
 
 // Candidate chords for `name`, Jeff's own shapes with the same root first. Only chords with a
 // diagram are offered.
-export function substitutions(name, tuning = '', song = '') {
+export function substitutions(name, tuning = '') {
   const c = parseChord(name); if (!c) return [];
   const R = c.root, i = noteIndex(R), flats = /b/.test(R);
   const nn = s => noteName(i + s, flats);
@@ -17,14 +17,14 @@ export function substitutions(name, tuning = '', song = '') {
   else list = ['maj7', 'add9', 'sus2', 'sus4', '6', '7', '/' + nn(4), '/' + nn(7), 'm'].map(x => R + x);
   if (c.bass) list.unshift(R + q);
   const same = n => { const p = parseChord(n); return p && noteIndex(p.root) === i; };
-  const yours = libraryNames(tuning, song).filter(same);
+  const yours = libraryNames(tuning).filter(same);
   // Same chord, different spelling (Em(add9), Emadd9, Emadd2: a 2nd and a 9th are the same note)
   // counts once.
   const id = n => { const p = parseChord(n); return p ? noteIndex(p.root) + ':' + normQuality(p.quality).replace(/[()]/g, '') + ':' + (p.bass ? noteIndex(p.bass) : '') : n; };
   const seen = new Set([id(name)]), out = [];
   for (const n of [...yours, ...list]) {
     if (seen.has(id(n))) continue; seen.add(id(n));
-    if (voicingsFor(n, { tuning, song }).length) out.push(n);
+    if (voicingsFor(n, { tuning }).length) out.push(n);
   }
   return out.slice(0, 14);
 }

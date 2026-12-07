@@ -3,6 +3,7 @@ import * as db from '../db.js';
 import { go, state } from '../app.js';
 import { esc, icon, toast, fmtDate, confirmDanger } from '../ui.js';
 import { planMerge, applyMerge, applyReplace, deviceName } from '../backup.js';
+import { moveAllShapes } from '../songshapes.js';
 
 export async function render(root) {
   const pend = state.pendingImport;
@@ -49,6 +50,7 @@ export async function render(root) {
       if (mode === 'replace' && !(await confirmDanger('Replace your library?', `This deletes the ${local.songs.length} songs and ${local.setlists.length} set lists on this device and loads the file instead.`, 'Replace'))) return;
       try {
         mode === 'merge' ? await applyMerge(data) : await applyReplace(data);
+        try { await moveAllShapes(); } catch (e) { /* songs keep their picks as they are */ }
         state.pendingImport = null;
         toast(mode === 'merge' ? 'Library merged' : 'Library replaced');
         go('#/songs', { replace: true });

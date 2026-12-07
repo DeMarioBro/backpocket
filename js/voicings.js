@@ -20,12 +20,14 @@ export function fromLibrary(data) {
     if (!v || !v.name || !Array.isArray(v.frets) || v.frets.length !== 6) continue;
     // A shape can belong to one tuning (e.g. Balance, high E down to D). It only shows for songs in that tuning.
     const tuning = v.tuning ? tuningKey(v.tuning) : '';
-    // "song" (one title) scopes a shape to that song only, like a shape made for one cover.
-    const song = v.song ? songKey(v.song) : '';
-    // "alt": an extra shape, offered in every song but never the default, except in the songs it
-    // lists under "songs", where it comes first.
-    const alt = !!v.alt, songs = alt ? (v.songs || []).map(songKey) : [];
-    for (const n of new Set([v.name, ...(v.aliases || [])])) (out[n] = out[n] || []).push({ frets: v.frets, label: v.label || '', tuning, song, alt, songs });
+    // "alt": an extra shape, offered in every song but never the default. A song that uses it
+    // keeps the shape in its own picks (song.voicings), so the library never needs to know which
+    // songs those are.
+    // "song" / "songs" (titles) are left over from when songs found their shapes by title. They're
+    // read only by moveShapesOntoSong (songshapes.js), which copies them onto each song once.
+    const wasSong = !!v.song, alt = !!v.alt || wasSong;
+    const legacy = wasSong ? [songKey(v.song)] : v.alt ? (v.songs || []).map(songKey) : [];
+    for (const n of new Set([v.name, ...(v.aliases || [])])) (out[n] = out[n] || []).push({ frets: v.frets, label: v.label || '', tuning, alt, wasSong, legacy });
   }
   return out;
 }
@@ -37,7 +39,7 @@ export function tuningKey(t) { const n = parseTuning(t); const k = n ? tuningStr
 let YOURS = BUILTIN, ENTRIES = null;
 try {
   const res = await fetch(new URL('../voicings.json', import.meta.url), { cache: 'no-cache' });
-  if (res.ok) { const data = await res.json(); const lib = fromLibrary(data); if (Object.keys(lib).length) { YOURS = lib; ENTRIES = (data.voicings || []).filter(v => v && v.name && Array.isArray(v.frets) && v.frets.length === 6); PRIMARY = (data.voicings || []).filter(v => v && v.name).map(v => ({ name: v.name, tuning: v.tuning ? tuningKey(v.tuning) : '', song: v.song ? songKey(v.song) : '' })); } }
+  if (res.ok) { const data = await res.json(); const lib = fromLibrary(data); if (Object.keys(lib).length) { YOURS = lib; ENTRIES = (data.voicings || []).filter(v => v && v.name && Array.isArray(v.frets) && v.frets.length === 6); PRIMARY = (data.voicings || []).filter(v => v && v.name).map(v => ({ name: v.name, tuning: v.tuning ? tuningKey(v.tuning) : '' })); } }
 } catch (e) { /* offline with nothing cached: keep the built-in copy */ }
 
 // Common open and first-position shapes.
@@ -120,16 +122,48 @@ export function chordLibrary() { return LIB || 'jeff'; }
 export function hasChordLibraryChoice() { return !!LIB; }
 export function setChordLibrary(v) { LIB = v === 'builtin' ? 'builtin' : 'jeff'; try { localStorage.setItem('bp-chordlib', LIB); } catch (e) { /* private mode */ } }
 const mine = () => (chordLibrary() === 'jeff' ? YOURS : {});
-export function libraryNames(tuning = '', song = '') {
+export function libraryNames(tuning = '') {
   if (chordLibrary() !== 'jeff') return [];
-  const tk = tuningKey(tuning), sk = songKey(song);
+  const tk = tuningKey(tuning);
   if (!PRIMARY) return Object.keys(YOURS);
-  return [...new Set(PRIMARY.filter(v => (!v.tuning || v.tuning === tk) && (!v.song || v.song === sk)).map(v => v.name))];
+  return [...new Set(PRIMARY.filter(v => !v.tuning || v.tuning === tk).map(v => v.name))];
+}
+
+// A fret pattern as saved on a song ('x,x,0,2,3,2') to a shape.
+export const parseFrets = s => String(s).split(',').map(v => (v === 'x' ? 'x' : Number(v)));
+const fretsOk = f => f.length === 6 && f.every(v => v === 'x' || (Number.isInteger(v) && v >= 0 && v <= 24));
+
+// A song's shapes for a chord: the library's list, plus any shape the song itself holds (its
+// "every" pick and per-spot picks) that the library doesn't have, first. So a song keeps its
+// shapes when it's renamed, or moved to a device whose library doesn't have them.
+// Where a saved pick sits in a list of shapes: a position (picks saved before 1.0.22), or a fret
+// pattern, matching the shape as played first, then as written in standard tuning (picks saved
+// before shapes followed the song's tuning). -1 if it's not there.
+export function pickIndex(vs, p) {
+  if (p == null || !vs.length) return -1;
+  if (typeof p === 'number') return Math.min(p, vs.length - 1);
+  const i = vs.findIndex(v => v.frets.join(',') === p);
+  return i >= 0 ? i : vs.findIndex(v => v.std && v.std.join(',') === p);
+}
+
+export function songVoicings(song, name) {
+  const vs = voicingsFor(name, { tuning: song.tuning });
+  const has = k => pickIndex(vs, k) >= 0;
+  const held = [(song.voicings || {})[name], ...Object.entries(song.voicingAt || {}).filter(([k]) => k.slice(0, k.lastIndexOf('|')) === name).map(([, v]) => v)];
+  const extra = [];
+  for (const p of held) {
+    if (typeof p !== 'string' || has(p) || extra.some(v => v.frets.join(',') === p)) continue;
+    const f = parseFrets(p); if (!fretsOk(f)) continue;
+    extra.push(tuningKey(song.tuning) ? { frets: f, label: 'Your voicing · this song', tuned: true } : { frets: f, label: 'Your voicing · this song' });
+  }
+  return [...extra, ...vs];
 }
 
 // All shapes for a chord name, best first. Each: {frets:[6], label}
-export function voicingsFor(name, { tuning = '', song = '' } = {}) {
-  const std = standardVoicings(name, { tuning, song });
+// legacySong (a title) is only for moveShapesOntoSong: it rebuilds the list as it was when shapes
+// were matched to songs by title, so older picks can be read the way they were saved.
+export function voicingsFor(name, { tuning = '', legacySong = '' } = {}) {
+  const std = standardVoicings(name, { tuning, legacySong });
   const tk = tuningKey(tuning);
   if (!tk) return std;
   // Every string down (or up) by the same amount, like half step down: charts write the shapes you'd
@@ -184,8 +218,8 @@ function fitTuning(frets, tk, bassPc) {
   return f.map(x => (x < 0 ? 'x' : x));
 }
 
-function standardVoicings(name, { tuning = '', song = '' } = {}) {
-  const tk = tuningKey(tuning), sk = songKey(song);
+function standardVoicings(name, { tuning = '', legacySong = '' } = {}) {
+  const tk = tuningKey(tuning), sk = songKey(legacySong);
   name = String(name).replace(/\*/g, '');
   const c = parseChord(name);
   if (!c) return [];
@@ -204,20 +238,20 @@ function standardVoicings(name, { tuning = '', song = '' } = {}) {
   };
   const lib = mine();
   // Shapes made for this song's tuning first, then Jeff's everyday shapes.
-  const fits = s => (!s.tuning || s.tuning === tk) && (!s.song || s.song === sk);
-  const forSong = s => (s.song || (s.alt && sk && (s.songs || []).includes(sk))) && fits(s);
-  for (const n of names(name)) (lib[n] || []).filter(forSong).forEach(s => push(toArr(s.frets), 'Your voicing · for this song' + (s.label ? ' · ' + s.label : ''), !!s.tuning));
-  for (const n of names(name)) (lib[n] || []).filter(s => !s.song && !s.alt && s.tuning && s.tuning === tk).forEach(s => push(toArr(s.frets), 'Your voicing · for this tuning' + (s.label ? ' · ' + s.label : ''), true));
-  for (const n of names(name)) (lib[n] || []).filter(s => !s.song && !s.alt && !s.tuning).forEach(s => push(toArr(s.frets || s), 'Your voicing' + (s.label ? ' · ' + s.label : '')));
+  const fits = s => !s.tuning || s.tuning === tk;
+  if (sk) for (const n of names(name)) (lib[n] || []).filter(s => (s.legacy || []).includes(sk) && fits(s)).forEach(s => push(toArr(s.frets), 'Your voicing · for this song' + (s.label ? ' · ' + s.label : ''), !!s.tuning));
+  for (const n of names(name)) (lib[n] || []).filter(s => !s.alt && s.tuning && s.tuning === tk).forEach(s => push(toArr(s.frets), 'Your voicing · for this tuning' + (s.label ? ' · ' + s.label : ''), true));
+  for (const n of names(name)) (lib[n] || []).filter(s => !s.alt && !s.tuning).forEach(s => push(toArr(s.frets || s), 'Your voicing' + (s.label ? ' · ' + s.label : '')));
   const qualities = [c.quality, q];
   for (const n of names(name)) (OPEN[n] || []).forEach(s => push(toArr(s), ''));
   // Extra shapes ("alt") come after the standard ones, so they never change a song's default.
-  for (const n of names(name)) (lib[n] || []).filter(s => s.alt && !s.song && fits(s)).forEach(s => push(toArr(s.frets), 'Your voicing · alternate' + (s.label ? ' · ' + s.label : ''), !!s.tuning));
+  // (Rebuilding the old list, a shape that used to belong to one song only stays out, as it did.)
+  for (const n of names(name)) (lib[n] || []).filter(s => s.alt && fits(s) && !(sk && s.wasSong)).forEach(s => push(toArr(s.frets), 'Your voicing · alternate' + (s.label ? ' · ' + s.label : ''), !!s.tuning));
   if (c.bass) {
     // Slash chord with no stored shape: build it from the main chord's shapes by putting the
     // bass note on the lowest string that can reach it (F 133211 -> F/A x03211). Only when no
     // shape can take that bass does it fall back to the main chord with a note to add the bass.
-    const base = standardVoicings(c.root + c.quality, { tuning, song }).filter(v => !v.tuned);
+    const base = standardVoicings(c.root + c.quality, { tuning, legacySong }).filter(v => !v.tuned);
     const bassIdx = noteIndex(c.bass);
     base.forEach(v => { const f = withBass(v.frets, bassIdx); if (f) push(f, ''); });
     base.forEach(v => push(v.frets, (v.label ? v.label + ' · ' : '') + 'add ' + c.bass + ' in the bass'));

@@ -4,6 +4,7 @@ import { go, state, applyTheme, APP_VERSION } from '../app.js';
 import { esc, icon, toast, fmtDate } from '../ui.js';
 import { buildExport, fileName, parseFile, deviceName, sendFile } from '../backup.js';
 import { chordLibrary, setChordLibrary, libraryEntries } from '../voicings.js';
+import { moveAllShapes } from '../songshapes.js';
 
 export async function render(root) {
   const [songs, sets, lastExport, theme, step] = await Promise.all([
@@ -51,7 +52,7 @@ export async function render(root) {
     const th = e.target.closest("[data-thm]");
     if (th) { await db.setSetting('theme', th.dataset.thm); applyTheme(th.dataset.thm); v.querySelectorAll("[data-thm]").forEach(b => b.classList.toggle('on', b === th)); return; }
     const lb = e.target.closest('[data-lib]');
-    if (lb) { setChordLibrary(lb.dataset.lib); await db.setSetting('chordLib', lb.dataset.lib); v.querySelectorAll('[data-lib]').forEach(b => b.classList.toggle('on', b === lb)); toast(lb.dataset.lib === 'jeff' ? "Using Jeff's chord library" : 'Using built-in chord shapes'); return; }
+    if (lb) { setChordLibrary(lb.dataset.lib); await db.setSetting('chordLib', lb.dataset.lib); try { await moveAllShapes(); } catch (err) { /* picks stay as they are */ } v.querySelectorAll('[data-lib]').forEach(b => b.classList.toggle('on', b === lb)); toast(lb.dataset.lib === 'jeff' ? "Using Jeff's chord library" : 'Using built-in chord shapes'); return; }
     const st = e.target.closest('[data-step]');
     if (st) { await db.setSetting('speedStep', Number(st.dataset.step)); v.querySelectorAll('[data-step]').forEach(b => b.classList.toggle('on', b === st)); return; }
     if (e.target.closest('#export')) {

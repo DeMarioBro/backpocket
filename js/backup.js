@@ -64,6 +64,8 @@ export function parseFile(text) {
 const t = s => (s ? Date.parse(s) || 0 : 0);
 const settingsTime = s => Math.max(t(s.settingsAt), t(s.updatedAt));
 const SETTINGS = ['transpose', 'capo', 'voicings', 'voicingAt', 'favorite'];
+// shapesOnSong marks picks already moved onto the song (1.0.61). It always goes with the picks it
+// describes, so picks from a device that hasn't moved its shapes yet get moved after the merge.
 // Zoom and scroll speed belong to each device (bigger text on the iPad, say). A backup or merge
 // never moves them from one device to another. They are still in the file, so restoring a
 // backup on the same kind of device (iPhone to iPhone, iPad to iPad) brings them back.
@@ -114,6 +116,7 @@ export function mergeRecords(local, incoming) {
     const merged = { ...contentWinner };
     for (const k of SETTINGS) if (settingsWinner[k] !== undefined) merged[k] = settingsWinner[k];
     merged.settingsAt = settingsWinner.settingsAt || merged.settingsAt;
+    if (settingsWinner.shapesOnSong) merged.shapesOnSong = settingsWinner.shapesOnSong; else delete merged.shapesOnSong;
     for (const k of DEVICE_LOCAL) merged[k] = localValue(l, k); // this device's zoom, speed and diagram size stay
     if (t(s.updatedAt) !== t(l.updatedAt)) history.push({ songId: s.id, savedAt: db.now(), version: db.snapshot(loser), note: 'Replaced by a newer version during import' });
     if (JSON.stringify(merged) !== JSON.stringify(l)) songs.push(merged);

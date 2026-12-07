@@ -1,6 +1,7 @@
 // My Chords: every shape in Jeff's chord library (voicings.json), with diagrams, grouped by
 // root A–G. Viewing only for now; new shapes are added by Claude to voicings.json.
 import { esc, icon } from '../ui.js';
+import * as db from '../db.js';
 import { libraryEntries, diagramSVG, chordLibrary } from '../voicings.js';
 import { parseChord, tuningLabel } from '../theory.js';
 import { strum } from '../pluck.js';
@@ -9,6 +10,16 @@ const ROOTS = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
 
 export async function render(root) {
   const all = libraryEntries();
+  // Which songs on this device use each shape, from the songs' own picks (so a renamed song
+  // still shows up, and a song only counts once it actually uses the shape).
+  const songs = await db.getAll('songs').catch(() => []);
+  const usedBy = v => {
+    const names = new Set([v.name, ...(v.aliases || [])]), f = v.frets.map(x => String(x)).join(',');
+    const uses = s => Object.entries(s.voicings || {}).some(([k, p]) => names.has(k) && p === f)
+      || Object.entries(s.voicingAt || {}).some(([k, p]) => names.has(k.slice(0, k.lastIndexOf('|'))) && p === f);
+    const t = songs.filter(uses).map(s => s.title || 'Untitled').sort((a, b) => a.localeCompare(b));
+    return t.length > 3 ? t.slice(0, 3).join(', ') + ` +${t.length - 3}` : t.join(', ');
+  };
   const groups = new Map(ROOTS.map(r => [r, []]));
   const other = [];
   all.forEach((v, i) => {
@@ -26,7 +37,7 @@ export async function render(root) {
       ${diagramSVG(v.frets, colors)}
       ${v.label ? `<span class="cc-tag">${esc(v.label)}</span>` : ''}
       ${v.tuning ? `<span class="cc-tag">${esc(tuningLabel(v.tuning))} tuning</span>` : ''}
-      ${v.song ? `<span class="cc-tag">${esc(v.song)} only</span>` : (v.songs && v.songs.length ? `<span class="cc-tag">${esc(v.songs.join(', '))}</span>` : '')}
+      ${(u => (u ? `<span class="cc-tag">${esc(u)}</span>` : ''))(usedBy(v))}
     </button>`;
   const sections = [...groups.entries(), ['Other', other]].filter(([, l]) => l.length);
   // One root at a time, like tabs. Remembers the last one picked.

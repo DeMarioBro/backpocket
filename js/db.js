@@ -76,7 +76,7 @@ export function newSong(fields = {}) {
   const t = now();
   return {
     id: uid(), title: '', artist: '', body: '', key: '', tuning: 'Standard', capo: 0, transpose: 0,
-    tags: [], favorite: false, zoom: 1, speed: 100, stripZoom: 'auto', voicings: {}, createdAt: t, updatedAt: t, ...fields
+    tags: [], favorite: false, zoom: 1, speed: 100, stripZoom: 'auto', voicings: {}, shapesOnSong: 1, createdAt: t, updatedAt: t, ...fields
   };
 }
 

@@ -2,8 +2,9 @@
 import * as db from './db.js';
 import { toast } from './ui.js';
 import { setChordLibrary, hasChordLibraryChoice } from './voicings.js';
+import { moveAllShapes } from './songshapes.js';
 
-export const APP_VERSION = '1.0.60';
+export const APP_VERSION = '1.0.61';
 
 const routes = [
   [/^#\/songs$/, () => import('./views/library.js')],
@@ -113,6 +114,8 @@ async function start() {
       }
     }
   } catch (e) { /* leave tags as they are */ }
+  // Song-specific chord shapes now live on each song (1.0.61).
+  try { await moveAllShapes(); } catch (e) { /* songs keep their picks as they are */ }
   themeReady = true;
   db.requestPersistence();
   window.addEventListener('hashchange', route);

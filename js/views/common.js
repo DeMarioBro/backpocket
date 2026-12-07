@@ -2,7 +2,7 @@
 import { esc, icon } from '../ui.js';
 import { parseBody, layoutLine } from '../chordpro.js';
 import { transposeChord, prefersFlats, chordsIn, transposeKey, isNoChord } from '../theory.js';
-import { voicingsFor, miniDiagramSVG } from '../voicings.js';
+import { songVoicings, pickIndex, miniDiagramSVG } from '../voicings.js';
 
 // Review: freshly imported, still needs a look (chords, zoom, scroll speed). Remove it when the song is in shape.
 export const TAGS = ['Learning', 'Gig-ready', 'Review', 'Cover', 'Original'];
@@ -25,11 +25,9 @@ export function setStripHidden(h) { setPref('bp-strip-hidden', h ? '1' : ''); }
 
 // The shape this song uses for a chord everywhere: its "every" pick, else the first choice.
 function songShape(song, name) {
-  const vs = voicingsFor(name, { tuning: song.tuning, song: song.title });
+  const vs = songVoicings(song, name);
   if (!vs.length) return null;
-  const p = (song.voicings || {})[name];
-  let i = typeof p === 'number' ? Math.min(p, vs.length - 1) : p != null ? vs.findIndex(v => v.frets.join(',') === p || (v.std && v.std.join(',') === p)) : 0;
-  return vs[Math.max(0, i)];
+  return vs[Math.max(0, pickIndex(vs, (song.voicings || {})[name]))];
 }
 export function rememberScroll(id, frac) { if (id != null) scrollFracs.set(id, frac); }
 export function takeScroll(id) { const f = scrollFracs.get(id); scrollFracs.delete(id); return f; }
