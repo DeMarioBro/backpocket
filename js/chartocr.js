@@ -1,4 +1,5 @@
-// Back Pocket — turning an Ultimate Guitar PDF's OCR into a song (1.0.65).
+// Back Pocket — turning an Ultimate Guitar PDF's OCR into a song (1.0.65), and a PDF with real
+// text in it into text for the Paste importer (1.0.67).
 // Input: each page's text lines as read by the OCR engine, each word with its box on the page.
 // Output: ChordPro text (for importText), plus what the header said and where the chord
 // diagrams are, so the review screen can show them. No DOM, no OCR here: pdfimport.js does that.
@@ -14,6 +15,8 @@
 // Later pages are just the song. Each page ends with "Page 1/3".
 
 // Words OCR commonly misreads in chord lines.
+import { isChordLine as isTextChordLine } from './importer.js';
+
 const FIX = { Bn: 'Bm', Bn7: 'Bm7', Fit: 'F#', 'F#t': 'F#', Fi: 'F#', 'Fit,': 'F#' };
 // A chord as written in a chart: G, F#m7, Dsus4, Cadd9, Em(add11)/B, G6/9, Bbsus2, N.C.
 export const CH = /^(N\.C\.|[A-G][#b]?(?:maj|min|m|dim|aug|sus|add|\+|°|ø)?\d*(?:(?:sus|add|maj|b|#)\d*)*(?:\([^)]*\))?(?:\/\d+)?(?:\/[A-G][#b]?)?)$/;
@@ -194,10 +197,71 @@ export function chartFromOcr(pages, { title = '' } = {}) {
   return { chordpro: [...meta, ...out.map(clean)].join('\n'), ...head, vocab, diagram };
 }
 
+// A PDF that has real text inside (not a picture, like charts made by chart sites and apps):
+// rebuild each line from the text pieces and their positions, as fixed-width text the Paste
+// importer reads. pages: [[{str, x, y, w}]] (PDF units: y goes up the page).
+// Some chart sites print dots where the spaces go ("Hark!.the.herald"); those become spaces.
+export function textFromPdfItems(pages) {
+  const out = [];
+  for (const items of pages) {
+    const its = items.filter(i => i.str);
+    if (!its.length) continue;
+    const sized = its.filter(i => i.str.length >= 3 && i.w > 0);
+    const cw = sized.length ? median(sized.map(i => i.w / i.str.length)) : 6;
+    const x0 = Math.min(...its.map(i => i.x));
+    const rows = new Map();
+    for (const it of its) { const y = Math.round(it.y / 2) * 2; if (!rows.has(y)) rows.set(y, []); rows.get(y).push(it); }
+    for (const y of [...rows.keys()].sort((a, b) => b - a)) {
+      let s = '';
+      for (const it of rows.get(y).sort((a, b) => a.x - b.x)) {
+        const col = Math.round((it.x - x0) / cw);
+        if (col > s.length) s += ' '.repeat(col - s.length);
+        s += it.str;
+      }
+      // Dots as spaces: a line with no spaces of its own, or runs of dots between words.
+      if (/\S\.+\S/.test(s) && (!/ /.test(s.trim()) || /\.\.|[a-z]\.[a-z]/i.test(s))) s = s.replace(/\.(?=\.|\S|$)/g, ' ').replace(/(\S)\.(?=\s)/g, '$1 ');
+      if (/©|\bCCLI\b|^\s*(Page\s*)?\d+(\s*(\/|of)\s*\d+)?\s*$/i.test(s)) continue; // page footers
+      out.push(s.replace(/\s+$/, ''));
+    }
+    out.push('');
+  }
+  return alignChords(out).join('\n');
+}
+
+// Some charts set every chord one column right of the letter it belongs to (H[G]ark). If chords
+// land on a word's first letter far more often one column to the left, move the chord lines.
+function alignChords(lines) {
+  const score = shift => {
+    let starts = 0;
+    for (let i = 0; i + 1 < lines.length; i++) {
+      if (!isTextChordLine(lines[i]) || /^\s*\|/.test(lines[i]) || !lines[i + 1].trim() || isTextChordLine(lines[i + 1])) continue;
+      const lyr = lines[i + 1];
+      for (const m of lines[i].matchAll(/\S+/g)) {
+        const c = m.index + shift;
+        if (c >= 0 && c < lyr.length && /\S/.test(lyr[c]) && (c === 0 || lyr[c - 1] === ' ')) starts++;
+      }
+    }
+    return starts;
+  };
+  const here = score(0), left = score(-1);
+  // Only chord lines that sit over words, and only when they all start with a space to give up.
+  const over = i => isTextChordLine(lines[i]) && !/^\s*\|/.test(lines[i]) && lines[i + 1] && lines[i + 1].trim() && !isTextChordLine(lines[i + 1]);
+  const idx = lines.map((_, i) => i).filter(over);
+  if (left > here * 1.5 && left >= 4 && idx.every(i => lines[i][0] === ' ')) return lines.map((l, i) => (idx.includes(i) ? l.slice(1) : l));
+  return lines;
+}
+
+// A key at the end of a file name: "Hark The Herald Angels Sing - G.pdf" -> "G".
+export function keyFromFile(name) {
+  const m = String(name || '').replace(/\.pdf$/i, '').replace(/_/g, ' ').match(/\s[-–(\[]\s*([A-G][#b]?m?)\s*[)\]]?\s*$/);
+  return m ? m[1] : '';
+}
+
 // A song title from a PDF's file name: "Title_and_Registration.pdf" -> "Title and Registration",
 // "disarm_chords.pdf" -> "Disarm".
 export function titleFromFile(name) {
   let t = String(name || '').replace(/\.pdf$/i, '').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim();
+  t = t.replace(/\s[-–(\[]\s*[A-G][#b]?m?\s*[)\]]?$/, '').trim(); // a key at the end ("- G")
   t = t.replace(/\s+(chords|official|tab|tabs|acoustic)(\s+(chords|official|tab|tabs))*$/i, '').trim();
   return t && t === t.toLowerCase() ? t.replace(/\b[a-z]/g, c => c.toUpperCase()) : t;
 }

@@ -87,11 +87,20 @@ export async function render(root) {
       toast(navigator.onLine === false ? 'The PDF reader needs a connection the first time' : 'Couldn’t read that PDF');
       return;
     }
-    result = importText(chart.chordpro);
+    if (chart.mode === 'text') {
+      // Real text in the PDF: the Paste importer reads it as is. Title and key from the file name
+      // when the chart's header doesn't give them; the artist from a "by ..." line.
+      result = importText(chart.text);
+      if (!result.title) result.title = chart.title;
+      if (!result.key && chart.key && parseKey(chart.key)) result.key = chart.key;
+      if (!result.artist) { const m = chart.text.split('\n').slice(0, 4).join('\n').match(/\bby\s+([^\n]+)/); if (m) result.artist = m[1].trim(); }
+    } else {
+      result = importText(chart.chordpro.replace(/^\{title: [^}]*\}/, `{title: ${chart.title}}`));
+    }
     result.shortcut = null;
     if (!result.sections.length) { drawPaste(); toast('No song found in that PDF'); return; }
     result.names = result.sections.map(s => s.name);
-    result.pdf = { image: chart.diagramImage, pages: chart.pages, shapes: {} };
+    result.pdf = { image: chart.diagramImage || '', pages: chart.pages, shapes: {}, text: chart.mode === 'text' };
     for (const c of songChords(result.body || serializeBody(result.sections))) {
       const d = defaultShape(c, result.tuning);
       result.pdf.shapes[c] = d ? fretText(d.frets) : '';
@@ -119,7 +128,7 @@ export async function render(root) {
     return `<div class="group-h">Chord shapes</div>
       ${result.pdf.image ? `<div class="diagrampic"><img src="${result.pdf.image}" alt="The chord diagrams from the PDF"></div>` : ''}
       <div class="group shapes">${names.map(shapeRow).join('') || '<div class="flag"><div class="grow">No chords found.</div></div>'}</div>
-      <div class="group-f">Frets low to high, x for muted. Check each against the picture; your library's shapes are filled in where it has them.</div>`;
+      <div class="group-f">Frets low to high, x for muted. ${result.pdf.image ? 'Check each against the picture; your' : 'This PDF has no chord diagrams to compare against. Your'} library's shapes are filled in where it has them.</div>`;
   }
 
   function shortcutHelp() {

@@ -29,7 +29,8 @@ export function defaultShape(name, tuning) {
 export function libraryNamesFor(frets, name, tuning) {
   if (!frets || chordLibrary() !== 'jeff') return { same: false, others: [] };
   const k = frets.join(','), tk = tuningKey(tuning);
-  const hits = libraryEntries().filter(e => (e.frets || []).join(',') === k && (e.tuning ? tuningKey(e.tuning) : '') === tk);
+  const fk = e => (Array.isArray(e.frets) ? e.frets.join(',') : String(e.frets || ''));
+  const hits = libraryEntries().filter(e => fk(e) === k && (e.tuning ? tuningKey(e.tuning) : '') === tk);
   const isThis = e => e.name === name || (e.aliases || []).includes(name);
   return { same: hits.some(isThis), others: [...new Set(hits.filter(e => !isThis(e)).map(e => e.name))] };
 }

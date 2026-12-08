@@ -9,8 +9,13 @@ import { tuningShift } from './voicings.js';
 const QUALITY = '(?:maj|min|dim|aug|sus|add|m(?!aj)|M|\\+|°|ø|\\d|[#b](?=\\d)|\\(|\\))*';
 const CHORD_RE = new RegExp('^[A-G][#b]?' + QUALITY + '(?:/\\d+)*\\*?(?:/[A-G][#b]?)?$'); // a trailing * marks a special voicing on UG
 const MARKER_RE = /^(?:\(?x\s?\d+\)?|\(?\d+\s?x\)?|\|+|-+|%|N\.?C\.?|\/+|\.\.\.?)$/i;
+// Performance cues that sit on chord lines in some charts: (HIT), (STOP), BREAK. Capitals or in
+// brackets only, so a lyric word like "break" never makes a lyric line look like chords.
+const CUE_RE = /^(?:\([A-Z][A-Za-z!.]{0,9}\)|BREAK!?|HIT!?|STOP!?|HOLD|RIT\.?|FINE|END)$/;
 const SECTION_WORDS = 'intro|verse|pre-?chorus|chorus|bridge|outro|solo|interlude|instrumental|refrain|hook|coda|break|tag|ending|riff|post-?chorus';
-const BARE_SECTION_RE = new RegExp('^\\s*((?:' + SECTION_WORDS + ')(?:\\s*\\d+)?)\\s*:?\\s*(\\(?x\\s?\\d+\\)?)?\\s*$', 'i');
+// "Verse 1", "Chorus x2", "Break and Intro", and "Verse 1 (Play it straight)", a note after the name.
+const SEC_ONE = '(?:' + SECTION_WORDS + ')(?:\\s*\\d+)?';
+const BARE_SECTION_RE = new RegExp('^\\s*(' + SEC_ONE + '(?:\\s+(?:and|&)\\s+' + SEC_ONE + ')*)\\s*:?\\s*(\\(?x\\s?\\d+\\)?)?\\s*(\\([^)]{3,80}\\))?\\s*$', 'i');
 const BRACKET_SECTION_RE = /^\s*\[([^\]]{1,40})\]\s*:?\s*$/;
 const TAB_RE = /^\s*[A-Ga-g][#b]?\s*\|.*-{2,}/; // a tab row, possibly with a side note
 const NOTE_HINT_RE = /youtube|https?:|tabbed|transcribed|thanks to|from the album|hammer|pull[- ]?off|slide|fret|strum|pick(ing)?\b|tuning|capo|play(ed)? (it|this)/i;
@@ -20,7 +25,7 @@ const UG_CHROME_RE = [
 ];
 
 export const isChord = t => CHORD_RE.test(t) || isNoChord(t); // N.C. sits on chord lines like a chord
-const isMarker = t => MARKER_RE.test(t);
+const isMarker = t => MARKER_RE.test(t) || CUE_RE.test(t);
 
 export function isChordLine(line) {
   const toks = line.trim().split(/\s+/).filter(Boolean);
@@ -34,6 +39,11 @@ function sectionName(line) {
   m = line.match(BARE_SECTION_RE);
   if (m) return m[1].replace(/\s+/g, ' ').replace(/^./, c => c.toUpperCase()) + (m[2] ? ' ' + m[2] : '');
   return null;
+}
+// The note after a section name, if any: "Verse 1 (Play it straight)" -> "Play it straight".
+function sectionNote(line) {
+  const m = line.match(BARE_SECTION_RE);
+  return m && m[3] ? m[3].slice(1, -1).trim() : '';
 }
 
 // Put chords from a chords-over-lyrics pair into one ChordPro line, by column.
@@ -147,7 +157,7 @@ function importUGCore(raw) {
     if (/^\s*[A-G]\S*\s+[xX0-9OoQ@]{5,7}\s*$/.test(line)) { if (!song.skipped.includes('Chord shape chart')) song.skipped.push('Chord shape chart'); continue; }
     const sec = sectionName(line);
     if (sec && /^chords?$/i.test(sec)) { gap = false; continue; }
-    if (sec) { seenSection = true; gap = false; section(sec); continue; }
+    if (sec) { seenSection = true; gap = false; section(sec); const note = sectionNote(line); if (note) pendingNote.push(note); continue; }
     // After a blank line, new chords or lyrics start an unlabeled part (UG often leaves
     // bridges and repeats unlabeled). Notes and tabs stay with the part above.
     if (gap && seenSection && cur && (isChordLine(line) || !(looksLikeNote(line) || pendingNote.length)) && !TAB_RE.test(line) && !(isChordLine(line) && lines[i + 1] && TAB_RE.test(lines[i + 1]))) { section(''); cur.gap = gap; }
@@ -171,7 +181,8 @@ function importUGCore(raw) {
       // A long chord run over a short lyric that starts at the margin is usually
       // "play these chords, then sing this" (e.g. a closing Break), not chords over words.
       const nChords = line.trim().split(/\s+/).filter(isChord).length;
-      const runThenSing = nextIsLyric && nChords >= 4 && /^\S/.test(next) && next.trim().length * 2 < line.trim().length;
+      // A row with bar lines (| G / Em / |) is something to play, not chords over words.
+      const runThenSing = nextIsLyric && ((nChords >= 4 && /^\S/.test(next) && next.trim().length * 2 < line.trim().length) || /^\s*\|/.test(line));
       if (nextIsLyric && !runThenSing) {
         const raw = mergeLine(line, next);
         cur.items.push({ type: 'line', text: tidy(raw), raw, src: [line, next] });

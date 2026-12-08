@@ -1,9 +1,9 @@
 // Back Pocket — reading an Ultimate Guitar PDF on the device (1.0.65).
 // The PDF's pages are pictures (no text inside), so each one is drawn to a canvas with PDF.js
-// and read with Tesseract (OCR). Both engines live in vendor/ and load only when this runs; the
+// and read with Tesseract (OCR). A PDF with real text in it skips OCR and uses its text (1.0.67). Both engines live in vendor/ and load only when this runs; the
 // service worker keeps them after the first time, so it works offline from then on.
 // chartocr.js turns what was read into a song.
-import { chartFromOcr, titleFromFile } from './chartocr.js';
+import { chartFromOcr, titleFromFile, keyFromFile, textFromPdfItems } from './chartocr.js';
 
 const V = new URL('../vendor/', import.meta.url).href;
 const SCALE = 4; // ~288 dpi: what the chart pipeline is tuned for, and well inside iPhone canvas limits
@@ -13,8 +13,29 @@ export async function readPdf(file, onStep = () => {}) {
   onStep({ stage: 'engines' });
   const pdfjs = await import(V + 'pdfjs/pdf.min.mjs');
   pdfjs.GlobalWorkerOptions.workerSrc = V + 'pdfjs/pdf.worker.min.mjs';
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+  const title = titleFromFile(file.name), key = keyFromFile(file.name);
+  try {
+    // A PDF with real text in it (a chart site or app made it): use the text itself. Exact, and
+    // no OCR engine to load. Ultimate Guitar's PDFs are pictures, so they go on to OCR.
+    const textPages = [];
+    for (let i = 1; i <= doc.numPages; i++) {
+      const tc = await (await doc.getPage(i)).getTextContent();
+      textPages.push(tc.items.filter(it => typeof it.str === 'string').map(it => ({ str: it.str, x: it.transform[4], y: it.transform[5], w: it.width })));
+    }
+    if (textPages.flat().reduce((n, it) => n + it.str.replace(/\s/g, '').length, 0) > 60) {
+      return { mode: 'text', text: textFromPdfItems(textPages), title, key, pages: doc.numPages };
+    }
+    return { mode: 'ocr', ...(await ocr(doc, pdfjs, onStep)), title, keyHint: key, pages: doc.numPages };
+  } finally {
+    await doc.destroy();
+  }
+}
+
+async function ocr(doc, pdfjs, onStep) {
   const { createWorker } = (await import(V + 'tesseract/tesseract.esm.min.js')).default;
-  let pageNo = 0, pageCount = 0;
+  let pageNo = 0;
+  const pageCount = doc.numPages;
   const worker = await createWorker('eng', 1, {
     workerPath: V + 'tesseract/worker.min.js', corePath: V + 'tesseract/', langPath: V + 'tesseract/',
     gzip: true, workerBlobURL: false,
@@ -22,11 +43,9 @@ export async function readPdf(file, onStep = () => {}) {
   });
   try {
     await worker.setParameters({ tessedit_pageseg_mode: '4' }); // single column of text, like the chart pipeline
-    const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
-    pageCount = doc.numPages;
     const pages = [];
     let diagramImage = '', diagramCanvas = null;
-    for (let i = 1; i <= doc.numPages; i++) {
+    for (let i = 1; i <= pageCount; i++) {
       pageNo = i;
       onStep({ stage: 'page', page: i, pages: pageCount, progress: 0 });
       const page = await doc.getPage(i);
@@ -44,11 +63,10 @@ export async function readPdf(file, onStep = () => {}) {
       if (i === 1) diagramCanvas = canvas; else { canvas.width = canvas.height = 0; } // free the memory
       page.cleanup();
     }
-    const chart = chartFromOcr(pages, { title: titleFromFile(file.name) });
+    const chart = chartFromOcr(pages, { title: '' });
     if (chart.diagram && diagramCanvas) diagramImage = crop(diagramCanvas, chart.diagram);
     if (diagramCanvas) { diagramCanvas.width = diagramCanvas.height = 0; }
-    await doc.destroy();
-    return { ...chart, title: titleFromFile(file.name), diagramImage, pages: pageCount };
+    return { ...chart, diagramImage };
   } finally {
     await worker.terminate();
   }

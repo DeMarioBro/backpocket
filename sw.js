@@ -3,7 +3,7 @@
 // The PDF import engines (vendor/) live in their own cache, kept across app updates: they're big
 // and rarely change. Bump VENDOR when they do.
 const VENDOR = 'bp-vendor-1';
-const VERSION = 'bp-25d4b9b509';
+const VERSION = 'bp-1f84a19675';
 const FILES = [
   './',
   'css/app.css',
